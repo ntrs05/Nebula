@@ -20,5 +20,6 @@
     }
   },
   "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/integration"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
