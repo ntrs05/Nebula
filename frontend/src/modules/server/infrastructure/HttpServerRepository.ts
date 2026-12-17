@@ -9,6 +9,7 @@ import {
   flattenChannels,
   toChannel,
   toMember,
+  toRole,
   toServer,
   type ChannelDto,
   type ServerChannelsDto,
@@ -22,6 +23,10 @@ export class HttpServerRepository implements ServerRepository {
 
   async listMine(): Promise<Server[]> {
     return (await http<ServerDto[]>('/servers')).map(toServer);
+  }
+
+  listCategories(serverId: string) {
+    return (this.categories.get(serverId) ?? []).map((c) => ({ id: c.id, name: c.name }));
   }
 
   async listPublic(): Promise<Server[]> {
@@ -68,7 +73,7 @@ export class HttpServerRepository implements ServerRepository {
 
   async createChannel(serverId: string, input: CreateChannelInput): Promise<Channel> {
     const kind = input.type === 'voice' ? 'Voice' : 'Text';
-    const categoryId = this.categories.get(serverId)?.find((c) => c.channels.some((ch) => ch.kind === kind))?.id ?? null;
+    const categoryId = input.categoryId ?? this.categories.get(serverId)?.find((c) => c.channels.some((ch) => ch.kind === kind))?.id ?? null;
     const dto = await http<ChannelDto>(`/servers/${serverId}/channels`, {
       method: 'POST',
       body: { name: input.name, kind, categoryId, topic: input.topic || null, isPrivate: input.isPrivate ?? false, memberIds: input.memberIds ?? [] },
@@ -107,6 +112,10 @@ export class HttpServerRepository implements ServerRepository {
 
   async invite(serverId: string, userId: string): Promise<void> {
     await http(`/servers/${serverId}/invites`, { method: 'POST', body: { userId } });
+  }
+
+  listUnread() {
+    return http<Array<{ channelId: string; serverId: string; count: number; mentions: number }>>('/unread');
   }
 
   async listInvitations(): Promise<Invitation[]> {
@@ -179,4 +188,11 @@ export function registerServerWire(): void {
     reason,
   }));
   wire.onServerEvent<{ serverId: string }>('ServerDeleted', 'server.removed', ({ serverId }) => ({ serverId: serverId, reason: 'Deleted' }));
+  wire.onServerEvent<{ serverId: string }>('ServerUpdated', 'server.updated');
+  wire.onServerEvent<{ serverId: string }>('ChannelsChanged', 'server.channelsChanged');
+  wire.onServerEvent<{ serverId: string; userId: string; role: string }>('MemberRoleChanged', 'member.roleChanged', (e) => ({
+    serverId: e.serverId,
+    userId: e.userId,
+    role: toRole(e.role),
+  }));
 }

@@ -16,6 +16,39 @@ public interface IUserRepository
     Task AddAsync(User user, CancellationToken ct);
 }
 
+public interface IUserTokenRepository
+{
+    Task<UserToken?> FindAsync(string tokenHash, TokenPurpose purpose, CancellationToken ct);
+    Task AddAsync(UserToken token, CancellationToken ct);
+    // đánh dấu đã dùng mọi token còn hiệu lực, trừ exceptHash (chưa SaveChanges)
+    Task RevokeAllAsync(Guid userId, TokenPurpose purpose, CancellationToken ct, string? exceptHash = null);
+}
+
+public interface IIdentityMailer
+{
+    // false = máy chủ không có cách nào gửi thư
+    bool IsAvailable { get; }
+    Task<bool> SendVerificationCodeAsync(string email, string displayName, string code, CancellationToken ct);
+    void SendPasswordReset(string email, string displayName, string token);
+}
+
+public interface IRegistrationRepository
+{
+    Task<PendingRegistration?> GetByTicketAsync(string ticketHash, CancellationToken ct);
+    Task<PendingRegistration?> GetLatestByEmailAsync(string email, CancellationToken ct);
+    Task AddAsync(PendingRegistration pending, CancellationToken ct);
+    void Remove(PendingRegistration pending);
+    // hai hàm dưới chỉ đánh dấu xóa, chưa SaveChanges
+    Task RemoveExpiredAsync(string email, DateTime now, CancellationToken ct);
+    Task RemoveAllAsync(string email, CancellationToken ct);
+}
+
+public interface IRegistrationPolicy
+{
+    bool IsAllowedEmail(string email);
+    string AllowedDomainsText { get; }
+}
+
 public sealed record GoogleIdentity(string Subject, string Email, string Name, string? Picture);
 
 public interface IGoogleTokenValidator
@@ -37,4 +70,5 @@ public interface IPasswordHasher
 public interface IAdminPolicy
 {
     bool IsAdminEmail(string email);
+    IReadOnlyList<string> Emails { get; }
 }

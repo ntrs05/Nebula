@@ -95,6 +95,24 @@ Chạy các lệnh backend trong thư mục `backend` của repository. Database
 
 Xem DB bằng DBeaver: `localhost:3307`, user `nebula`, mật khẩu `MYSQL_PASSWORD`.
 
+## Phiên đăng nhập, admin và quên mật khẩu
+
+- Đăng nhập trả về access token (60 phút) và **refresh token** (14 ngày, dùng một lần, đổi mới mỗi lần làm mới). DB chỉ lưu mã băm ở `identity_tokens`.
+- **Admin hệ thống:** email trong `ADMIN_EMAILS` không đăng ký công khai được. Vào bằng Google, hoặc đặt `ADMIN_PASSWORD` để API tự tạo tài khoản admin khi khởi động.
+- **Đăng ký bằng mật khẩu** có 2 bước: `POST /api/auth/register` gửi mã OTP 6 số (hết hạn 10 phút, sai tối đa 5 lần, gửi lại sau 60 giây) → `POST /api/auth/register/verify` (`{ticket, code}`) mới tạo tài khoản. `POST /api/auth/register/resend` (`{ticket}`) gửi mã mới.
+- Chỉ nhận địa chỉ `@gmail.com`; đổi bằng `REGISTER_EMAIL_DOMAINS` (`*` = mọi tên miền).
+- **Đăng nhập Google** mà tài khoản chưa có mật khẩu thì ứng dụng bắt đặt mật khẩu trước khi dùng.
+- Riêng tài khoản mật khẩu tạo **trước khi có OTP** (email chưa xác minh): đăng nhập Google lần đầu sẽ xóa mật khẩu cũ rồi yêu cầu đặt lại.
+- **Gửi email** (OTP, quên mật khẩu): cấu hình `SMTP_*` và `APP_URL` trong `.env`. Chưa có SMTP thì ở môi trường Development mã / liên kết được in ra log (`docker compose logs api`); Production thì không đăng ký được.
+- Tải file (`GET /api/files/{id}`) chỉ cho người tải lên hoặc người đọc được tin có đính kèm.
+- Giới hạn mỗi phút: đăng nhập / đăng ký / quên mật khẩu `RATE_LIMIT_AUTH` (30, theo IP), kết bạn bằng tên + ID `RATE_LIMIT_FRIEND_TAG` (10, theo người dùng).
+
+## Deploy
+
+Đặt `CORS_ORIGINS` (địa chỉ frontend), `APP_URL`, `ASPNETCORE_ENVIRONMENT=Production`, `RUN_MIGRATIONS=true`; đứng sau reverse proxy thì thêm `TRUST_PROXY=true`.
+Phía frontend (Vercel) đặt `VITE_API_BASE_URL=https://<backend>/api` và `VITE_HUB_URL=https://<backend>/hubs/chat`.
+Nếu đã có database từ bản trước, hãy sao lưu trước khi chạy migration mới.
+
 ## Nối với frontend
 
 Frontend nằm ở `../frontend` (React + Vite). Chạy backend như trên (cổng 5000), rồi:
@@ -111,7 +129,7 @@ Nút **Tiếp tục với Google** cần `VITE_GOOGLE_CLIENT_ID` trong `frontend
 
 | Server | Endpoint |
 |---|---|
-| Đăng nhập | `POST /api/auth/register` · `POST /api/auth/login` (email + mật khẩu, băm PBKDF2) · `POST /api/auth/google` (ID token của Google) |
+| Đăng nhập | `POST /api/auth/register` + `/register/verify` + `/register/resend` (OTP) · `POST /api/auth/login` (email + mật khẩu, băm PBKDF2) · `POST /api/auth/google` (ID token của Google) |
 | Hồ sơ của mình | `GET/PUT /api/users/me` (kèm `userCode` = **ID công khai 4 chữ số 0000–9999**, cấp tự động khi đăng ký / đăng nhập Google — tài khoản cũ thiếu ID được cấp bù khi đăng nhập hoặc mở app; `hasPassword`), `PUT /api/users/me/password` (`{currentPassword, newPassword}`; tài khoản Google chưa có mật khẩu thì bỏ trống `currentPassword` để đặt lần đầu), `PUT /api/users/me/status`, `PUT /api/users/me/settings` |
 | Người khác | `GET /api/users/{id}`, `GET /api/users/search?q=` |
 | **Server** | `POST /api/servers` (`joinPolicy`: `InviteOnly` / `RequestToJoin` / `Open`), `GET /api/servers` (server của tôi, kèm `inviteCode`), `GET /api/servers/joinable` (trang Khám phá), `GET/PUT/DELETE /api/servers/{id}`, `POST /api/servers/{id}/leave` |
@@ -131,6 +149,9 @@ Nút **Tiếp tục với Google** cần `VITE_GOOGLE_CLIENT_ID` trong `frontend
 | Ảnh đại diện | `POST /api/avatars` (multipart `file`; PNG/JPEG/WebP/GIF ≤ 20 MB, kiểm tra cả nội dung thật) → `{url}`; `GET /api/avatars/{id}` **công khai** (chỉ phục vụ file trong thư mục `avatars/`, file chat riêng tư không lộ) |
 | File | `POST /api/files` (multipart `file`), `GET /api/files`, `GET /api/files/quota`, `GET/DELETE /api/files/{id}` |
 | **Admin hệ thống** | `GET /api/admin/users`, `POST /api/admin/users/{id}/lock` · `/unlock`, `GET/PUT /api/admin/users/{id}/quota`, `GET /api/admin/servers`, `GET /api/admin/settings`, `PUT /api/admin/settings/{key}`, `GET /api/admin/audit-logs` |
+| Phiên | `POST /api/auth/refresh` · `POST /api/auth/logout` (`{refreshToken}`) · `POST /api/auth/forgot-password` (`{email}`) · `POST /api/auth/reset-password` (`{token, newPassword}`) |
+| Chưa đọc | `GET /api/unread` → `[{channelId, serverId, count, mentions}]` |
+| Realtime thêm | `ServerUpdated`, `ChannelsChanged`, `ChannelRemoved`, `MemberRoleChanged` |
 | Realtime | SignalR `/hubs/chat?access_token=...` · nhận: `MessageReceived` (kèm tin đầy đủ), `MessageChanged` (kèm tin đã cập nhật: sửa / xóa / ghim / cảm xúc), `ProfileChanged` (ai đó đổi tên / ảnh), `StatusChanged` (online / offline), `Typing`, `StatusChanged`, `NotificationReceived`, `AddedToServer`, `RemovedFromServer`, `ServerDeleted`, `ChannelCreated`, `MemberJoined`, `MemberLeft`, `FriendRequestReceived`, `FriendRequestSent`, `FriendAdded`, `FriendRemoved`, `VoiceJoined`, `VoiceLeft`, `VoiceUpdated`, `VoiceSignal` · gọi: `Typing(conversationId)`, `VoiceSignal({channelId, from, to, data})` |
 
 Quy ước JSON: enum là chữ (`"Open"`, `"Text"`), thời gian luôn UTC có đuôi `Z`, lỗi theo ProblemDetails (`title` = mã lỗi, `detail` = thông báo hiển thị).
@@ -155,7 +176,8 @@ Bot chỉ hoạt động trong kênh server (chat 1-1 bị bỏ qua). Cần `GEM
 
     dotnet test tests/Nebula.Tests
 
-Xem `tests/README.md`. Project kiểm thử nằm ngoài `src/` nên Dockerfile không build nó. Hiện project này chỉ có hai bài kiểm thử Kernel; kết quả đạt không thay thế kiểm thử tích hợp API, MySQL, Google, Gemini hoặc cuộc gọi.
+Xem `tests/README.md`. Project kiểm thử nằm ngoài `src/` nên Dockerfile không build nó. Project này kiểm thử quy tắc domain (quyền trong server, tin nhắn, liên kết tài khoản, quyền tải file), không cần MySQL.
+Kiểm thử API + MySQL thật nằm ở `frontend/src/integration` (xem README của frontend); Google, Gemini và cuộc gọi vẫn phải thử tay.
 
 ## Sửa cấu trúc bảng
 

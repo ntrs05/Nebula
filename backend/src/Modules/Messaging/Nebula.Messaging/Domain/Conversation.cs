@@ -76,7 +76,6 @@ public sealed class ConversationMember
     public DateTime? ClearedAt { get; private set; }
 
     public static ConversationMember Create(Guid conversationId, Guid userId) => new() { ConversationId = conversationId, UserId = userId };
-    public void MarkRead() => LastReadAt = DateTime.UtcNow;
     public void SetArchived(bool archived) => IsArchived = archived;
     public void Clear() { ClearedAt = DateTime.UtcNow; LastReadAt = ClearedAt; IsArchived = false; }
 }

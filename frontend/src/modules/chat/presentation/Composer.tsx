@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type KeyboardEvent } from 'react';
-import { FileText, Paperclip, SendHorizontal, Smile, X } from 'lucide-react';
+import { CornerUpLeft, FileText, Paperclip, SendHorizontal, Smile, X } from 'lucide-react';
 import { toast } from '@/shared/event-bus';
 import { errorMessage } from '@/shared/http';
 import { cn, formatBytes } from '@/shared/lib';
-import { IconButton } from '@/shared/ui';
+import { Avatar, IconButton } from '@/shared/ui';
+import { useChatStore } from '../application/chatStore';
+import { decodeMentions, encodeMentions, mentionQuery, suggestMentions, type MentionCandidate } from '../domain/mentions';
 import type { PendingFile } from '../domain/models';
 import { MAX_FILES_PER_MESSAGE, MAX_MESSAGE_LENGTH, isImage } from '../domain/rules';
 import { chatService } from '../module';
@@ -19,11 +21,16 @@ interface Props {
   files: PendingFile[];
   onFilesChange: (updater: (files: PendingFile[]) => PendingFile[]) => void;
   onAddFiles: (files: File[]) => void;
-  /** Cho module khác bắt lệnh gõ trong ô chat (vd: @nebula). Trả true = đã xử lý, không gửi thành tin nhắn. */
+  /** Những người @nhắc được trong hội thoại này. */
+  mentionCandidates?: MentionCandidate[];
 }
 
 /** UC04 (gửi tin nhắn) + UC06 (đính kèm file / hình ảnh). */
-export function Composer({ channelId, serverId, channelName, direct = false, files, onFilesChange, onAddFiles }: Props) {
+export function Composer({ channelId, serverId, channelName, direct = false, files, onFilesChange, onAddFiles, mentionCandidates = [] }: Props) {
+  const replyingTo = useChatStore((s) => s.replyingTo[channelId]);
+  const [query, setQuery] = useState<{ start: number; query: string } | null>(null);
+  const [active, setActive] = useState(0);
+  const picked = useRef<MentionCandidate[]>([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -32,8 +39,33 @@ export function Composer({ channelId, serverId, channelName, direct = false, fil
 
   useEffect(() => {
     setText('');
+    setQuery(null);
+    picked.current = [];
     textareaRef.current?.focus();
   }, [channelId]);
+
+  useEffect(() => {
+    if (replyingTo) textareaRef.current?.focus();
+  }, [replyingTo]);
+
+  // bot @nebula chỉ trả lời trong kênh server
+  const everyone = direct ? mentionCandidates : [...mentionCandidates, { id: 'nebula', name: 'nebula' }];
+  const suggestions = query ? suggestMentions(everyone, query.query) : [];
+
+  function pick(candidate: MentionCandidate) {
+    if (!query) return;
+    const el = textareaRef.current;
+    const caret = el?.selectionStart ?? text.length;
+    const inserted = `@${candidate.name} `;
+    setText(text.slice(0, query.start) + inserted + text.slice(caret));
+    if (candidate.id !== 'nebula') picked.current = [candidate, ...picked.current];
+    setQuery(null);
+    const position = query.start + inserted.length;
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(position, position);
+    });
+  }
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -49,8 +81,10 @@ export function Composer({ channelId, serverId, channelName, direct = false, fil
     if (!content.trim() && toSend.length === 0) return;
     setSending(true);
     setText('');
+    setQuery(null);
     try {
-      await chatService().send({ channelId, serverId }, content, toSend.map((f) => f.file), (index, ratio) =>
+      const encoded = encodeMentions(content, mentionCandidates, picked.current);
+      await chatService().send({ channelId, serverId }, encoded, toSend.map((f) => f.file), (index, ratio) =>
         onFilesChange((list) => list.map((f, i) => (i === index ? { ...f, progress: ratio } : f))),
       );
       toSend.forEach((f) => f.previewUrl && URL.revokeObjectURL(f.previewUrl));
@@ -66,6 +100,22 @@ export function Composer({ channelId, serverId, channelName, direct = false, fil
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (suggestions.length > 0 && !e.nativeEvent.isComposing) {
+      const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+      if (move) {
+        e.preventDefault();
+        return setActive((i) => (i + move + suggestions.length) % suggestions.length);
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        return pick(suggestions[active] ?? suggestions[0]!);
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        return setQuery(null);
+      }
+    }
+    if (e.key === 'Escape' && replyingTo) return chatService().setReplyingTo(channelId, undefined);
     // isComposing: đang gõ dấu bằng bộ gõ (Unikey/Telex) → không gửi
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -75,6 +125,8 @@ export function Composer({ channelId, serverId, channelName, direct = false, fil
 
   const onChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     setText(e.target.value);
+    setQuery(mentionQuery(e.target.value, e.target.selectionStart ?? e.target.value.length));
+    setActive(0);
     if (e.target.value) chatService().notifyTyping(channelId, serverId);
   };
 
@@ -96,8 +148,43 @@ export function Composer({ channelId, serverId, channelName, direct = false, fil
   const remaining = MAX_MESSAGE_LENGTH - text.length;
 
   return (
-    <div className="px-4 pb-5">
+    <div className="relative px-4 pb-5">
+      {suggestions.length > 0 && (
+        <ul role="listbox" aria-label="Gợi ý nhắc tên" className="absolute bottom-full left-4 z-20 mb-1 w-72 animate-fade-in rounded-xl border border-white/10 bg-ink-950 p-1.5 shadow-2xl">
+          {suggestions.map((c, i) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={i === active}
+                // mousedown để chọn trước khi ô soạn mất focus
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(c);
+                }}
+                className={cn('flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm', i === active ? 'bg-brand-400/15 text-white' : 'text-slate-200')}
+              >
+                <Avatar src={c.avatarUrl} name={c.name} size={22} />
+                <span className="truncate">{c.name}</span>
+                {c.id === 'nebula' && <span className="ml-auto text-xs text-muted">bot tóm tắt</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="rounded-2xl border border-white/5 bg-ink-700 focus-within:border-brand-400/50">
+        {replyingTo && (
+          <div className="flex items-center gap-2 border-b border-white/5 px-4 py-2 text-xs text-muted">
+            <CornerUpLeft size={13} className="shrink-0" />
+            <span className="shrink-0">
+              Đang trả lời <b className="text-slate-200">{replyingTo.author.displayName}</b>
+            </span>
+            <span className="truncate">{decodeMentions(replyingTo.content, replyingTo.mentions)}</span>
+            <button type="button" aria-label="Hủy trả lời" onClick={() => chatService().setReplyingTo(channelId, undefined)} className="ml-auto rounded p-0.5 hover:text-white">
+              <X size={14} />
+            </button>
+          </div>
+        )}
         {files.length > 0 && (
           <div className="flex gap-3 overflow-x-auto border-b border-white/5 p-3">
             {files.map((f) => (

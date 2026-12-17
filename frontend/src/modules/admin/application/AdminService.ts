@@ -28,6 +28,11 @@ export class AdminService {
   listServers = (q?: string): Promise<AdminServer[]> => this.repo.listServers(q?.trim() || undefined);
   deleteServer = (id: string): Promise<void> => this.repo.deleteServer(id);
 
+  getAllowServerCreation = async (): Promise<boolean> =>
+    (await this.repo.getSettings()).find((s) => s.key === 'AllowUserCreateServers')?.value === 'true';
+
+  setAllowServerCreation = (allow: boolean): Promise<void> => this.repo.setSetting('AllowUserCreateServers', String(allow));
+
   listAuditLogs = (action: string | undefined, page: number): Promise<AuditEntry[]> =>
     this.repo.listAuditLogs({ action: action?.trim() || undefined, skip: page * AUDIT_PAGE_SIZE, take: AUDIT_PAGE_SIZE });
 }

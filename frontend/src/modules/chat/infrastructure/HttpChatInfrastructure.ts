@@ -1,8 +1,8 @@
 import { config } from '@/shared/config';
 import { fallbackAvatar } from '@/shared/assets';
-import { ApiError, http, tokenStore, uploadWithProgress } from '@/shared/http';
+import { ApiError, authFetch, http, uploadWithProgress } from '@/shared/http';
 import { wire } from '@/shared/realtime';
-import type { FileStorage, MessageRepository } from '../application/ports';
+import type { FileStorage, MessageRepository, SearchFilters } from '../application/ports';
 import type { Attachment, Message, MessagePage } from '../domain/models';
 import { isImage } from '../domain/rules';
 
@@ -28,6 +28,8 @@ interface MessageDto {
   reactions?: Array<{ emoji: string; count: number; userIds: string[] }>;
   attachments: AttachmentDto[];
   author: { id: string; displayName: string; username: string; avatarUrl: string | null } | null;
+  mentionedUsers?: Array<{ id: string; displayName: string }> | null;
+  replyTo?: { id: string; authorName: string; content: string; isDeleted: boolean } | null;
 }
 
 interface FileDto {
@@ -64,6 +66,8 @@ export function toMessage(m: MessageDto): Message {
     deleted: m.isDeleted,
     pinned: !!m.isPinned,
     reactions: (m.reactions ?? []).map((r) => ({ emoji: r.emoji, count: r.count, userIds: r.userIds })),
+    mentions: (m.mentionedUsers ?? []).map((u) => ({ id: u.id, name: u.displayName })),
+    replyTo: m.replyTo ? { id: m.replyTo.id, authorName: m.replyTo.authorName, content: m.replyTo.content, deleted: m.replyTo.isDeleted } : null,
   };
 }
 
@@ -76,8 +80,12 @@ export class HttpMessageRepository implements MessageRepository {
     return { messages: page.messages.map(toMessage), hasMore: page.hasMore };
   }
 
-  async search(channelId: string, q: string): Promise<Message[]> {
-    const found = await http<MessageDto[]>('/search', { query: { q, conversationId: channelId, take: 30 } });
+  async search(channelId: string, q: string, filters: SearchFilters = {}): Promise<Message[]> {
+    // ngày người dùng chọn là ngày địa phương: lấy từ 00:00 đến hết ngày rồi đổi sang UTC
+    const day = (date: string | undefined, time: string) => (date ? new Date(`${date}T${time}`).toISOString() : undefined);
+    const found = await http<MessageDto[]>('/search', {
+      query: { q, conversationId: channelId, take: 30, senderId: filters.senderId, from: day(filters.from, '00:00:00'), to: day(filters.to, '23:59:59.999') },
+    });
     return found.filter((m) => !m.isDeleted).map(toMessage);
   }
 
@@ -105,17 +113,33 @@ export class HttpMessageRepository implements MessageRepository {
     return http<void>(`/conversations/${channelId}/read`, { method: 'PUT' });
   }
 
-  async send(channelId: string, input: { content: string; attachmentIds: string[]; nonce: string }): Promise<Message> {
+  async send(channelId: string, input: { content: string; attachmentIds: string[]; nonce: string; replyToId?: string }): Promise<Message> {
     return toMessage(
       await http<MessageDto>(`/conversations/${channelId}/messages`, {
         method: 'POST',
-        body: { content: input.content, attachmentIds: input.attachmentIds },
+        body: { content: input.content, attachmentIds: input.attachmentIds, replyToId: input.replyToId ?? null },
       }),
     );
   }
 }
 
 export class HttpFileStorage implements FileStorage {
+  async listMine() {
+    const list = await http<Array<FileDto & { url: string; createdAt: string }>>('/files');
+    // ảnh đại diện nằm riêng, không xóa ở đây
+    return list
+      .filter((f) => !f.url.includes('/avatars/'))
+      .map((f) => ({ id: f.id, name: f.fileName, size: f.sizeBytes, createdAt: f.createdAt }));
+  }
+
+  usage() {
+    return http<{ usedBytes: number; limitBytes: number }>('/files/quota');
+  }
+
+  remove(fileId: string): Promise<void> {
+    return http<void>(`/files/${fileId}`, { method: 'DELETE' });
+  }
+
   async upload(file: File, onProgress: (ratio: number) => void): Promise<Attachment> {
     const form = new FormData();
     form.append('file', file);
@@ -135,10 +159,7 @@ export class HttpFileStorage implements FileStorage {
    */
   async resolveUrl(attachment: Attachment): Promise<string> {
     if (attachment.url) return attachment.url;
-    const token = tokenStore.get();
-    const res = await fetch(`${config.apiBaseUrl}/files/${attachment.id}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const res = await authFetch(`${config.apiBaseUrl}/files/${attachment.id}`);
     if (!res.ok) throw new ApiError('Không tải được tệp', res.status);
     return URL.createObjectURL(await res.blob());
   }

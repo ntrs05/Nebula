@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\BuildingBlocks\Nebula.Shared.Kernel\Nebula.Shared.Kernel.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\Nebula.Shared.Contracts\Nebula.Shared.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\Nebula.Identity\Nebula.Identity.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Organization\Nebula.Organization\Nebula.Organization.csproj" />
     <ProjectReference Include="..\..\src\Modules\Messaging\Nebula.Messaging\Nebula.Messaging.csproj" />
     <ProjectReference Include="..\..\src\Modules\Media\Nebula.Media\Nebula.Media.csproj" />
     <ProjectReference Include="..\..\src\Modules\Ai\Nebula.Ai\Nebula.Ai.csproj" />

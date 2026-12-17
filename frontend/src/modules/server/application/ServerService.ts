@@ -1,7 +1,18 @@
 import type { AppEventBus } from '@/shared/event-bus';
 import { ApiError } from '@/shared/http';
 import { topics, type RealtimeHub } from '@/shared/realtime';
-import type { Channel, CreateChannelInput, CreateServerInput, Invitation, Member, NotifyLevel, Server, ServerSettings } from '../domain/models';
+import type {
+  Channel,
+  CreateChannelInput,
+  CreateServerInput,
+  Invitation,
+  Member,
+  NotifyLevel,
+  PresenceStatus,
+  Role,
+  Server,
+  ServerSettings,
+} from '../domain/models';
 import {
   defaultSettings,
   isDefaultSettings,
@@ -36,7 +47,8 @@ export class ServerService {
     bus.subscribe('auth.loggedIn', ({ user }) => {
       useServerStore.setState({ meId: user.id });
       void this.loadMyServers();
-      void this.loadSettings();
+      // cần cài đặt thông báo trước để biết server nào tắt âm
+      void this.loadSettings().then(() => this.loadUnread());
       void this.loadInvitations();
     });
     bus.subscribe('auth.loggedOut', () => {
@@ -61,15 +73,28 @@ export class ServerService {
       if (!useServerStore.getState().servers.some((x) => x.id === serverId)) void this.loadMyServers();
     });
     bus.subscribe('server.removed', ({ serverId, reason }) => this.handleRemoved(serverId, reason));
+    bus.subscribe('server.updated', () => void this.loadMyServers());
+    bus.subscribe('server.channelsChanged', ({ serverId }) => void this.reloadChannels(serverId));
+    bus.subscribe('member.roleChanged', ({ serverId, userId, role }) => this.applyRole(serverId, userId, role));
+    bus.subscribe('user.statusChanged', ({ userId, status }) => this.applyStatus(userId, status));
     bus.subscribe('notification.received', ({ notification }) => {
       if (notification.refType !== 'JoinRequest') return;
-      void this.loadInvitations();
-      this.bus.publish('ui.toast', { kind: 'info', message: 'Bạn có lời mời vào một server mới' });
+      // cùng loại thông báo cho lời mời và cho yêu cầu xin vào: chỉ báo "lời mời" khi đúng là có lời mời mới
+      const before = useServerStore.getState().invitations.length;
+      void this.loadInvitations().then(() => {
+        const invited = useServerStore.getState().invitations.length > before;
+        this.bus.publish('ui.toast', { kind: 'info', message: invited ? 'Bạn có lời mời vào một server mới' : 'Có cập nhật về yêu cầu tham gia server' });
+      });
     });
     bus.subscribe('chat.message.created', ({ message }) => {
       const s = useServerStore.getState();
       if (!message.serverId) return;
-      if (message.author.id === s.meId || message.channelId === s.activeChannelId) return;
+      if (message.author.id === s.meId) return;
+      if (message.channelId === s.activeChannelId) {
+        // đang xem kênh: lưu mốc đã đọc để tải lại trang không báo lại
+        this.bus.publish('server.markedRead', { serverId: message.serverId, channelIds: [message.channelId] });
+        return;
+      }
       if (!shouldCountUnread(s.settings[message.serverId], isMentioned(message.content, s.meId))) return;
       const prev = s.unread[message.channelId]?.count ?? 0;
       useServerStore.setState({
@@ -83,6 +108,24 @@ export class ServerService {
     useServerStore.setState({ servers, serversLoaded: true });
     servers.forEach((s) => this.watch(s.id));
     this.bus.publish('server.listLoaded', { serverIds: servers.map((s) => s.id) });
+  }
+
+  /** Số chưa đọc lưu trên server, lọc theo cài đặt thông báo của từng server. */
+  async loadUnread(): Promise<void> {
+    try {
+      const list = await this.repo.listUnread();
+      const s = useServerStore.getState();
+      const unread: typeof s.unread = {};
+      for (const u of list) {
+        const settings = s.settings[u.serverId];
+        // đếm riêng tin thường và tin nhắc mình theo đúng quy tắc khi nhận realtime
+        const count = (shouldCountUnread(settings, false) ? u.count - u.mentions : 0) + (shouldCountUnread(settings, true) ? u.mentions : 0);
+        if (count > 0 && u.channelId !== s.activeChannelId) unread[u.channelId] = { serverId: u.serverId, count };
+      }
+      useServerStore.setState({ unread: { ...unread, ...s.unread } });
+    } catch {
+      /* không lấy được thì chỉ đếm tin mới */
+    }
   }
 
   // ===== Cài đặt thông báo / tắt âm theo server (chuột phải vào server) =====
@@ -170,9 +213,24 @@ export class ServerService {
     const [channels, members] = await Promise.all([this.repo.listChannels(serverId), this.repo.listMembers(serverId)]);
     useServerStore.setState((s) => ({
       channels: { ...s.channels, [serverId]: channels },
+      categories: { ...s.categories, [serverId]: this.repo.listCategories(serverId) },
       members: { ...s.members, [serverId]: members },
     }));
     return channels;
+  }
+
+  /** Tải lại kênh + category của một server đã mở (sau khi có thay đổi). */
+  async reloadChannels(serverId: string): Promise<void> {
+    if (!useServerStore.getState().channels[serverId]) return;
+    const channels = await this.repo.listChannels(serverId);
+    useServerStore.setState((s) => ({
+      channels: { ...s.channels, [serverId]: channels },
+      categories: { ...s.categories, [serverId]: this.repo.listCategories(serverId) },
+    }));
+  }
+
+  currentUserId(): string | null {
+    return useServerStore.getState().meId;
   }
 
   async open(serverId: string, channelId?: string): Promise<Channel | null> {
@@ -237,7 +295,7 @@ export class ServerService {
   async createChannel(serverId: string, input: CreateChannelInput): Promise<Channel> {
     const s = useServerStore.getState();
     const role = s.members[serverId]?.find((m) => m.user.id === s.meId)?.role;
-    if (!permissions.canCreateChannel(role)) throw new ApiError('Chỉ quản trị viên mới được tạo kênh', 403);
+    if (!permissions.canCreateChannel(role)) throw new ApiError('Chỉ chủ server mới được tạo kênh', 403);
     const error = validateChannel(input);
     if (error) throw new ApiError(error, 400);
     const channel = await this.repo.createChannel(serverId, {
@@ -283,7 +341,10 @@ export class ServerService {
     useServerStore.setState((s) => {
       const list = s.channels[channel.serverId];
       if (!list) return s;
-      const next = upsert(list, channel, (c) => c.id === channel.id).sort((a, b) => a.position - b.position);
+      // vị trí từ realtime là số thứ tự của backend: giữ chỗ cũ, kênh mới xếp cuối
+      const old = list.find((c) => c.id === channel.id);
+      const placed = { ...channel, position: old?.position ?? Math.max(-1, ...list.map((c) => c.position)) + 1 };
+      const next = upsert(list, placed, (c) => c.id === channel.id).sort((a, b) => a.position - b.position);
       return { channels: { ...s.channels, [channel.serverId]: next } };
     });
   }
@@ -335,6 +396,25 @@ export class ServerService {
       const why = reason === 'Deleted' ? 'đã bị xóa' : reason === 'Banned' ? 'đã cấm bạn' : 'đã xóa bạn khỏi nhóm';
       this.bus.publish('ui.toast', { kind: 'info', message: `Server "${server.name}" ${why}` });
     }
+  }
+
+  private applyRole(serverId: string, userId: string, role: Role) {
+    useServerStore.setState((s) => {
+      const list = s.members[serverId];
+      return {
+        members: list ? { ...s.members, [serverId]: list.map((m) => (m.user.id === userId ? { ...m, role } : m)) } : s.members,
+        servers: role === 'owner' ? s.servers.map((x) => (x.id === serverId ? { ...x, ownerId: userId } : x)) : s.servers,
+      };
+    });
+  }
+
+  private applyStatus(userId: string, status: string) {
+    const next: PresenceStatus = status === 'Online' ? 'online' : status === 'Idle' ? 'idle' : status === 'DoNotDisturb' ? 'dnd' : 'offline';
+    useServerStore.setState((s) => ({
+      members: Object.fromEntries(
+        Object.entries(s.members).map(([id, list]) => [id, list.map((m) => (m.user.id === userId ? { ...m, status: next } : m))]),
+      ),
+    }));
   }
 
   private upsertMember(member: Member) {

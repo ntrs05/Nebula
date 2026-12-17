@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { SummarizeButton, SummaryPanel, useAiStore } from '@/modules/ai';
 import { ChatView } from '@/modules/chat';
@@ -23,6 +23,8 @@ export function ServerPage() {
   const membersOpen = useUiStore((s) => s.membersOpen);
   const canModerate = permissions.canModerate(useServerStore(selectMyRole(serverId)));
   const aiOpen = useAiStore((s) => s.panelOpen && s.channelId === channelId);
+  const members = useServerStore((s) => s.members[serverId]);
+  const people = useMemo(() => (members ?? []).map((m) => ({ id: m.user.id, name: m.user.displayName, avatarUrl: m.user.avatarUrl })), [members]);
 
   useEffect(() => {
     if (!serversLoaded || !isMember) return;
@@ -36,7 +38,8 @@ export function ServerPage() {
     return () => {
       cancelled = true;
     };
-  }, [serverId, channelId, serversLoaded, isMember, navigate]);
+    // !!channel: kênh đang xem bị xóa thì chọn kênh khác
+  }, [serverId, channelId, serversLoaded, isMember, navigate, !!channel]);
 
   if (serversLoaded && !isMember) return <Navigate to="/app" replace />;
   if (!channel) {
@@ -57,6 +60,7 @@ export function ServerPage() {
     <>
       <ChatView
         channel={channel}
+        people={people}
         headerActions={<SummarizeButton channelId={channel.id} />}
         permissions={{ canPin: canModerate, canDeleteOthers: canModerate }}
         membersOpen={membersOpen}

@@ -6,6 +6,8 @@ public sealed record UserRegistered(Guid UserId, string Email, string DisplayNam
 public sealed record UserLocked(Guid UserId, Guid ActorId, string Reason) : IntegrationEvent;
 public sealed record UserUnlocked(Guid UserId, Guid ActorId) : IntegrationEvent;
 public sealed record UserStatusChanged(Guid UserId, string Status) : IntegrationEvent;
+// mọi phiên cũ của người này bị thu hồi (ngắt cả kết nối realtime)
+public sealed record SessionsRevoked(Guid UserId) : IntegrationEvent;
 
 public sealed record ServerCreated(Guid ServerId, string Name, Guid OwnerId, Guid ActorId) : IntegrationEvent;
 public sealed record ServerDeleted(Guid ServerId, string Name, IReadOnlyList<Guid> MemberIds, Guid ActorId) : IntegrationEvent;
@@ -14,6 +16,9 @@ public sealed record MemberRemovedFromServer(Guid ServerId, string ServerName, G
 public sealed record MemberRoleChanged(Guid ServerId, string ServerName, Guid UserId, string NewRole, Guid ActorId) : IntegrationEvent;
 public sealed record JoinRequestCreated(Guid RequestId, Guid ServerId, string ServerName, Guid UserId, string Type, IReadOnlyList<Guid> NotifyUserIds, Guid ActorId) : IntegrationEvent;
 public sealed record SystemSettingChanged(string Key, string Value, Guid ActorId) : IntegrationEvent;
+public sealed record ServerUpdated(Guid ServerId, IReadOnlyList<Guid> MemberIds) : IntegrationEvent;
+// category được thêm / xóa: client tải lại danh sách kênh
+public sealed record ChannelsChanged(Guid ServerId) : IntegrationEvent;
 
 public sealed record MessageSent(
     Guid MessageId, Guid ConversationId, Guid? ServerId, Guid SenderId,

@@ -25,9 +25,9 @@ internal sealed class MediaEndpoints : IModuleEndpoints
             => Results.Ok(await s.GetQuotaAsync(c.User.GetUserId(), ct)));
 
         // luôn trả về dạng tải xuống
-        g.MapGet("{id:guid}", async (Guid id, MediaService s, CancellationToken ct) =>
+        g.MapGet("{id:guid}", async (Guid id, HttpContext c, MediaService s, CancellationToken ct) =>
         {
-            var r = await s.OpenAsync(id, ct);
+            var r = await s.OpenAsync(c.User.GetUserId(), id, ct);
             if (r.IsFailure) return r.ToHttp();
             var (file, content) = r.Value;
             return Results.File(content, file.ContentType, file.FileName);

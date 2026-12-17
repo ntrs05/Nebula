@@ -15,11 +15,23 @@ internal sealed class IdentityEndpoints : IModuleEndpoints
     public void Map(IEndpointRouteBuilder app)
     {
         app.MapPost("/api/auth/google", async (GoogleLoginRequest req, AuthService auth, CancellationToken ct)
-            => (await auth.LoginWithGoogleAsync(req.IdToken, ct)).ToHttp()).AllowAnonymous();
-        app.MapPost("/api/auth/register", async (RegisterRequest req, AuthService auth, CancellationToken ct)
-            => (await auth.RegisterAsync(req, ct)).ToHttp()).AllowAnonymous();
+            => (await auth.LoginWithGoogleAsync(req.IdToken, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
+        app.MapPost("/api/auth/register", async (RegisterRequest req, RegistrationService s, CancellationToken ct)
+            => (await s.StartAsync(req, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
+        app.MapPost("/api/auth/register/verify", async (VerifyRegistrationRequest req, RegistrationService s, CancellationToken ct)
+            => (await s.VerifyAsync(req, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
+        app.MapPost("/api/auth/register/resend", async (ResendCodeRequest req, RegistrationService s, CancellationToken ct)
+            => (await s.ResendAsync(req.Ticket, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
         app.MapPost("/api/auth/login", async (LoginRequest req, AuthService auth, CancellationToken ct)
-            => (await auth.LoginAsync(req, ct)).ToHttp()).AllowAnonymous();
+            => (await auth.LoginAsync(req, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
+        app.MapPost("/api/auth/refresh", async (RefreshRequest req, SessionService s, CancellationToken ct)
+            => (await s.RefreshAsync(req.RefreshToken, ct)).ToHttp()).AllowAnonymous();
+        app.MapPost("/api/auth/logout", async (RefreshRequest req, SessionService s, CancellationToken ct)
+            => { await s.LogoutAsync(req.RefreshToken, ct); return Results.NoContent(); }).AllowAnonymous();
+        app.MapPost("/api/auth/forgot-password", async (ForgotPasswordRequest req, PasswordResetService s, CancellationToken ct)
+            => { await s.ForgotAsync(req.Email, ct); return Results.NoContent(); }).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
+        app.MapPost("/api/auth/reset-password", async (ResetPasswordRequest req, PasswordResetService s, CancellationToken ct)
+            => (await s.ResetAsync(req, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
 
         var me = app.MapGroup("/api/users/me").RequireAuthorization();
         me.MapGet("", async (HttpContext c, ProfileService s, CancellationToken ct)

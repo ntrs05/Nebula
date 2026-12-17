@@ -17,6 +17,14 @@ export interface Reaction {
   userIds: ID[];
 }
 
+/** Đoạn trích của tin đang được trả lời. */
+export interface ReplyPreview {
+  id: ID;
+  authorName: string;
+  content: string;
+  deleted: boolean;
+}
+
 export interface Message {
   id: ID;
   channelId: ID;
@@ -31,6 +39,9 @@ export interface Message {
   deleted?: boolean;
   pinned?: boolean;
   reactions?: Reaction[];
+  replyTo?: ReplyPreview | null;
+  /** Người được @nhắc trong tin (để hiện đúng tên). */
+  mentions?: Array<{ id: ID; name: string }>;
   /** Trạng thái phía client (tin nhắn lạc quan đang gửi / gửi lỗi) */
   status?: 'sending' | 'failed';
   nonce?: string;

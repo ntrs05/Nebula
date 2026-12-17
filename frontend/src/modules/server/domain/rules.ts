@@ -4,6 +4,11 @@ export const permissions = {
   canCreateChannel: (role: Role | undefined) => role === 'owner',
   canModerate: (role: Role | undefined) => role === 'owner' || role === 'moderator',
   canInvite: (role: Role | undefined) => role !== undefined,
+  canManageServer: (role: Role | undefined) => role === 'owner',
+  canManageMembers: (role: Role | undefined) => role === 'owner' || role === 'moderator',
+  /** Xóa / cấm: chủ server với mọi người khác; quản trị viên chỉ với thành viên thường. */
+  canRemoveMember: (actor: Role | undefined, target: Role) =>
+    (actor === 'owner' && target !== 'owner') || (actor === 'moderator' && target === 'member'),
 };
 
 export function normalizeChannelName(name: string, type: ChannelType): string {

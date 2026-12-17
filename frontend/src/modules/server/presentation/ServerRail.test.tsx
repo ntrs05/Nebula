@@ -13,10 +13,11 @@ const svc = vi.hoisted(() => ({
   muteServer: vi.fn(() => Promise.resolve()),
   unmuteServer: vi.fn(() => Promise.resolve()),
   setNotifyLevel: vi.fn(() => Promise.resolve()),
+  ensureServerData: vi.fn(() => Promise.resolve([])),
 }));
 vi.mock('../module', () => ({ serverService: () => svc }));
 
-const server: Server = { id: 's1', name: 'Lớp KTPM', iconUrl: '/x.png', description: '', ownerId: 'u0', inviteCode: 'ABC12345', isPublic: false, createdAt: '' };
+const server: Server = { id: 's1', name: 'Lớp KTPM', iconUrl: '/x.png', description: '', ownerId: 'u0', inviteCode: 'ABC12345', isPublic: false, joinPolicy: 'invite', createdAt: '' };
 
 beforeEach(() => {
   resetServerStore();

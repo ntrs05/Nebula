@@ -52,10 +52,10 @@ describe('tin nhắn: thanh thao tác', () => {
     expect(t.queryByRole('button', { name: 'Sửa tin nhắn' })).toBeNull();
   });
 
-  it('thành viên thường với tin người khác: chỉ thả cảm xúc', () => {
+  it('thành viên thường với tin người khác: chỉ thả cảm xúc và trả lời', () => {
     show(msg({ author: author('other', 'Người khác') }));
     const t = within(toolbar()!);
-    expect(t.getAllByRole('button')).toHaveLength(1);
+    expect(t.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Thả cảm xúc', 'Trả lời']);
   });
 
   it('tin đang gửi / đã xóa: không có thanh thao tác', () => {

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Nebula.Messaging.Domain;
 using Nebula.Shared.Contracts;
 using Nebula.Shared.Kernel;
@@ -7,13 +6,10 @@ namespace Nebula.Messaging.Application;
 
 public sealed record SendMessageRequest(string? Content, IReadOnlyList<Guid>? AttachmentIds = null, Guid? ReplyToId = null);
 
-public sealed partial class MessageService(
+public sealed class MessageService(
     ConversationAccess access, IConversationRepository conversations, IMessageRepository messages,
     IOrganizationApi organization, IMediaApi media, IFriendsApi friends, MessageDtoFactory factory, IMessagingUnitOfWork uow, IEventBus bus)
 {
-    // tag người dùng dạng <@guid>
-    [GeneratedRegex(@"<@([0-9a-fA-F\-]{36})>")]
-    private static partial Regex MentionRegex();
 
     private static readonly Error NotFound = Error.NotFound("Conversation.NotFound", "Không tìm thấy hội thoại.");
     private static readonly Error NoAccess = Error.Forbidden("Conversation.NoAccess", "Bạn không có quyền trong hội thoại này.");
@@ -30,8 +26,7 @@ public sealed partial class MessageService(
             return Error.Forbidden("Direct.NotFriends", "Hai bạn không còn là bạn bè nên không thể nhắn tin riêng.");
 
         // chỉ tag người trong hội thoại
-        var mentioned = MentionRegex().Matches(req.Content ?? "").Select(m => Guid.Parse(m.Groups[1].Value))
-            .Where(id => a.ParticipantIds.Contains(id) && id != senderId).Distinct().ToList();
+        var mentioned = Mentions.Parse(req.Content).Where(id => a.ParticipantIds.Contains(id) && id != senderId).ToList();
 
         if (req.ReplyToId is Guid replyId && (await messages.GetAsync(replyId, ct))?.ConversationId != conversationId)
             return new Error("Message.InvalidReply", "Tin được trả lời không nằm trong hội thoại này.");
@@ -50,6 +45,11 @@ public sealed partial class MessageService(
         if (created.IsFailure) return created.Error;
         var message = created.Value;
         await messages.AddAsync(message, ct);
+        // tin mới làm cuộc trò chuyện đã ẩn hiện lại ở cả hai phía
+        if (a.Conversation.IsDirect)
+            foreach (var participant in a.ParticipantIds)
+                if (await conversations.GetMemberAsync(conversationId, participant, ct) is { IsArchived: true } hidden)
+                    hidden.SetArchived(false);
         await uow.SaveChangesAsync(ct);
 
         // realtime, thông báo do các handler của MessageSent lo
@@ -160,10 +160,7 @@ public sealed partial class MessageService(
         var a = await access.CheckAsync(conversationId, userId, ct);
         if (a is null) return Result.Failure(NotFound);
         if (!a.CanRead) return Result.Failure(NoAccess);
-        var state = await conversations.GetMemberAsync(conversationId, userId, ct);
-        if (state is null) { state = ConversationMember.Create(conversationId, userId); await conversations.AddMemberAsync(state, ct); }
-        state.MarkRead();
-        await uow.SaveChangesAsync(ct);
+        await conversations.MarkReadAsync(conversationId, userId, DateTime.UtcNow, ct);
         return Result.Success();
     }
 

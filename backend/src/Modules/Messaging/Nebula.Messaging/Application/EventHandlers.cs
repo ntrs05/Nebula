@@ -58,8 +58,12 @@ public sealed class ServerDeletedHandler(IConversationRepository conversations, 
 }
 
 public sealed class ServerMembershipRealtimeHandler(IRealtimeGateway gateway, IOrganizationApi organization, IIdentityApi identity)
-    : IEventHandler<MemberAddedToServer>, IEventHandler<MemberRemovedFromServer>
+    : IEventHandler<MemberAddedToServer>, IEventHandler<MemberRemovedFromServer>, IEventHandler<MemberRoleChanged>
 {
+    public async Task HandleAsync(MemberRoleChanged e, CancellationToken ct)
+        => await gateway.PushToUsersAsync(await organization.GetMemberIdsAsync(e.ServerId, ct), "MemberRoleChanged",
+            new { serverId = e.ServerId, userId = e.UserId, role = e.NewRole }, ct);
+
     public async Task HandleAsync(MemberAddedToServer e, CancellationToken ct)
     {
         await gateway.PushToUsersAsync([e.UserId], "AddedToServer", new { e.ServerId, e.ServerName }, ct);
@@ -98,6 +102,16 @@ public sealed class ChannelRemovedRealtimeHandler(IRealtimeGateway gateway) : IE
         => gateway.PushToUsersAsync(e.UserIds, "ChannelRemoved", new { e.ChannelId, e.ServerId }, ct);
 }
 
+public sealed class ServerChangedRealtimeHandler(IRealtimeGateway gateway, IOrganizationApi organization)
+    : IEventHandler<ServerUpdated>, IEventHandler<ChannelsChanged>
+{
+    public Task HandleAsync(ServerUpdated e, CancellationToken ct)
+        => gateway.PushToUsersAsync(e.MemberIds, "ServerUpdated", new { serverId = e.ServerId }, ct);
+
+    public async Task HandleAsync(ChannelsChanged e, CancellationToken ct)
+        => await gateway.PushToUsersAsync(await organization.GetMemberIdsAsync(e.ServerId, ct), "ChannelsChanged", new { serverId = e.ServerId }, ct);
+}
+
 public sealed class OwnerPrivateChannelsHandler(IConversationRepository conversations, IMessagingUnitOfWork uow) : IEventHandler<MemberRoleChanged>
 {
     public async Task HandleAsync(MemberRoleChanged e, CancellationToken ct)
@@ -113,14 +127,17 @@ public sealed class OwnerPrivateChannelsHandler(IConversationRepository conversa
 }
 
 public sealed class VoiceCleanupHandler(VoiceService voice)
-    : IEventHandler<UserDisconnected>, IEventHandler<MemberRemovedFromServer>, IEventHandler<ServerDeleted>
+    : IEventHandler<UserDisconnected>, IEventHandler<MemberRemovedFromServer>, IEventHandler<ServerDeleted>, IEventHandler<ChannelRemoved>
 {
+    // kênh bị xóa hoặc mất quyền vào: đẩy khỏi phòng thoại
+    public Task HandleAsync(ChannelRemoved e, CancellationToken ct) => voice.RemoveAsync(r => r.ChannelId == e.ChannelId && e.UserIds.Contains(r.UserId), ct);
     public Task HandleAsync(UserDisconnected e, CancellationToken ct) => voice.RemoveAsync(r => r.UserId == e.UserId, ct);
     public Task HandleAsync(MemberRemovedFromServer e, CancellationToken ct) => voice.RemoveAsync(r => r.ServerId == e.ServerId && r.UserId == e.UserId, ct);
     public Task HandleAsync(ServerDeleted e, CancellationToken ct) => voice.RemoveAsync(r => r.ServerId == e.ServerId, ct);
 }
 
-public sealed class UserLockedHandler(IRealtimeGateway gateway) : IEventHandler<UserLocked>
+public sealed class UserLockedHandler(IRealtimeGateway gateway) : IEventHandler<UserLocked>, IEventHandler<SessionsRevoked>
 {
     public Task HandleAsync(UserLocked e, CancellationToken ct) => gateway.DisconnectUserAsync(e.UserId, ct);
+    public Task HandleAsync(SessionsRevoked e, CancellationToken ct) => gateway.DisconnectUserAsync(e.UserId, ct);
 }

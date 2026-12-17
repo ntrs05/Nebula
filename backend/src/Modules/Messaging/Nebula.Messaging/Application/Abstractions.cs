@@ -22,6 +22,8 @@ public interface IConversationRepository
 
     Task<ConversationMember?> GetMemberAsync(Guid conversationId, Guid userId, CancellationToken ct);
     Task AddMemberAsync(ConversationMember member, CancellationToken ct);
+    // ghi mốc đã đọc ngay (tạo dòng nếu chưa có), an toàn khi nhiều yêu cầu đến cùng lúc
+    Task MarkReadAsync(Guid conversationId, Guid userId, DateTime now, CancellationToken ct);
 
     // thành viên kênh riêng tư
     Task<IReadOnlyList<Guid>> ListChannelMemberIdsAsync(Guid conversationId, CancellationToken ct);
@@ -43,6 +45,11 @@ public interface IMessageRepository
     Task<Message?> GetAsync(Guid messageId, CancellationToken ct);
     Task<IReadOnlyList<Message>> ListAsync(Guid conversationId, DateTime? before, DateTime? after, int take, CancellationToken ct);
     Task<IReadOnlyList<Message>> SearchAsync(SearchQuery query, CancellationToken ct);
+    Task<IReadOnlyList<Message>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+    // đếm tin của người khác sau mốc since (tối đa cap), và trong đó bao nhiêu tin nhắc mình
+    Task<(int Count, int Mentions)> CountSinceAsync(Guid conversationId, Guid userId, DateTime since, int cap, CancellationToken ct);
+    // các hội thoại còn tin (chưa xóa) đính kèm file này
+    Task<IReadOnlyList<Guid>> ListConversationIdsWithFileAsync(Guid fileId, CancellationToken ct);
     Task AddAsync(Message message, CancellationToken ct);
 
     Task<IReadOnlyList<PinnedMessage>> ListPinsAsync(Guid conversationId, CancellationToken ct);

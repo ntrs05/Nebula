@@ -15,8 +15,9 @@ internal sealed class FriendEndpoints : IModuleEndpoints
         g.MapGet("", async (HttpContext c, FriendService s, CancellationToken ct) => Results.Ok(await s.ListFriendsAsync(c.User.GetUserId(), ct)));
         g.MapGet("requests", async (HttpContext c, FriendService s, CancellationToken ct) => Results.Ok(await s.ListRequestsAsync(c.User.GetUserId(), ct)));
 
-        g.MapPost("requests/by-tag", async (SendFriendByTagRequest r, HttpContext c, FriendService s, CancellationToken ct)
+        var byTag = g.MapPost("requests/by-tag", async (SendFriendByTagRequest r, HttpContext c, FriendService s, CancellationToken ct)
             => (await s.SendRequestByTagAsync(c.User.GetUserId(), r.DisplayName, r.UserCode, ct)).ToHttp());
+        byTag.RequireRateLimiting(RateLimits.FriendTag);
         g.MapPost("requests", async (SendFriendRequest r, HttpContext c, FriendService s, CancellationToken ct)
             => (await s.SendRequestAsync(c.User.GetUserId(), r.UserId, ct)).ToHttp());
         g.MapPost("requests/{id:guid}/accept", async (Guid id, HttpContext c, FriendService s, CancellationToken ct)

@@ -12,6 +12,7 @@ export function DirectPage({ onOpenSidebar }: { onOpenSidebar?: () => void }) {
   const { conversationId = '' } = useParams();
   const loaded = useDirectStore((s) => s.loaded);
   const chat = useDirectStore((s) => s.chats.find((c) => c.id === conversationId));
+  const meId = useDirectStore((s) => s.meId);
 
   useEffect(() => {
     if (!chat) return;
@@ -43,6 +44,10 @@ export function DirectPage({ onOpenSidebar }: { onOpenSidebar?: () => void }) {
   return (
     <ChatView
       variant="direct"
+      people={[
+        { id: chat.user.id, name: chat.user.displayName, avatarUrl: chat.user.avatarUrl },
+        ...(meId ? [{ id: meId, name: 'Tôi' }] : []),
+      ]}
       peerAvatarUrl={chat.user.avatarUrl}
       disabledReason={blockedReason(chat) ?? undefined}
       // Chat 1-1: cả hai người đều ghim được; chỉ xóa được tin của chính mình

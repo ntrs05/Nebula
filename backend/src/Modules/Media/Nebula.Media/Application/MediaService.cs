@@ -40,7 +40,7 @@ public sealed record AvatarDto(string Url);
 public sealed record QuotaDto(long UsedBytes, long LimitBytes, long MaxFileBytes);
 public sealed record SetQuotaRequest(long QuotaMb);
 
-public sealed class MediaService(IStoredFileRepository files, IFileStore store, IMediaUnitOfWork uow, MediaOptions options, IEventBus bus)
+public sealed class MediaService(IStoredFileRepository files, IFileStore store, IMediaUnitOfWork uow, MediaOptions options, IEventBus bus, IMessagingApi messaging)
 {
     private const long Mb = 1024 * 1024;
     private static readonly Error NotFound = Error.NotFound("File.NotFound", "Không tìm thấy file.");
@@ -145,10 +145,12 @@ public sealed class MediaService(IStoredFileRepository files, IFileStore store, 
         return Result.Success(await GetQuotaAsync(userId, ct));
     }
 
-    public async Task<Result<(StoredFile File, Stream Content)>> OpenAsync(Guid fileId, CancellationToken ct)
+    // chỉ người tải lên, hoặc người đọc được tin có đính kèm file
+    public async Task<Result<(StoredFile File, Stream Content)>> OpenAsync(Guid userId, Guid fileId, CancellationToken ct)
     {
         var file = await files.GetAsync(fileId, ct);
         if (file is null) return NotFound;
+        if (file.OwnerId != userId && !await messaging.CanAccessFileAsync(userId, fileId, ct)) return NotFound;
         var stream = store.OpenRead(file.StorageKey);
         return stream is null ? NotFound : Result.Success((file, stream));
     }

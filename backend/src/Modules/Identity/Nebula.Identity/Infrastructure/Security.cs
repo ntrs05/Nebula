@@ -18,7 +18,8 @@ internal sealed class JwtTokenService(IConfiguration cfg) : ITokenService
         {
             new Claim("sub", user.Id.ToString()),
             new Claim("name", user.DisplayName),
-            new Claim("role", user.SystemRole.ToString())
+            new Claim("role", user.SystemRole.ToString()),
+            new Claim("sv", user.SessionStamp.ToString())
         };
         var token = new JwtSecurityToken(
             issuer: cfg["Jwt:Issuer"], audience: cfg["Jwt:Audience"], claims: claims,
@@ -70,4 +71,17 @@ internal sealed class ConfigAdminPolicy(IConfiguration cfg) : IAdminPolicy
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     public bool IsAdminEmail(string email) => _admins.Contains(email, StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyList<string> Emails => _admins.Select(a => a.ToLowerInvariant()).ToList();
+}
+
+// REGISTER_EMAIL_DOMAINS: tên miền được đăng ký bằng mật khẩu, cách nhau bằng dấu phẩy; "*" = mọi tên miền
+internal sealed class ConfigRegistrationPolicy(IConfiguration cfg) : IRegistrationPolicy
+{
+    private readonly string[] _domains = (string.IsNullOrWhiteSpace(cfg["Register:EmailDomains"]) ? "gmail.com" : cfg["Register:EmailDomains"]!)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    public bool IsAllowedEmail(string email)
+        => _domains.Contains("*") || _domains.Any(d => email.EndsWith("@" + d, StringComparison.OrdinalIgnoreCase));
+
+    public string AllowedDomainsText => string.Join(" hoặc ", _domains.Select(d => "@" + d));
 }

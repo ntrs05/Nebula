@@ -9,10 +9,10 @@ public sealed class UserConnectedHandler(IUserRepository users, IIdentityUnitOfW
     public async Task HandleAsync(UserConnected e, CancellationToken ct)
     {
         var user = await users.GetByIdAsync(e.UserId, ct);
-        if (user is null || user.Status == UserStatus.DoNotDisturb) return;
-        if (user.SetStatus(UserStatus.Online).IsFailure) return;
+        if (user is null || user.IsLocked) return;
+        user.Connect();
         await uow.SaveChangesAsync(ct);
-        await bus.PublishAsync(new UserStatusChanged(e.UserId, nameof(UserStatus.Online)), ct);
+        await bus.PublishAsync(new UserStatusChanged(e.UserId, user.Status.ToString()), ct);
     }
 }
 
@@ -21,9 +21,8 @@ public sealed class UserDisconnectedHandler(IUserRepository users, IIdentityUnit
     public async Task HandleAsync(UserDisconnected e, CancellationToken ct)
     {
         var user = await users.GetByIdAsync(e.UserId, ct);
-        if (user is null || user.Status == UserStatus.DoNotDisturb) return;
-        // bị ban thì SetStatus từ chối, bỏ qua
-        if (user.SetStatus(UserStatus.Offline).IsFailure) return;
+        if (user is null) return;
+        user.Disconnect();
         await uow.SaveChangesAsync(ct);
         await bus.PublishAsync(new UserStatusChanged(e.UserId, nameof(UserStatus.Offline)), ct);
     }

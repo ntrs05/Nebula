@@ -1,4 +1,4 @@
-import type { Channel, Member, Server } from './domain/models';
+import type { Channel, Member, Role, Server } from './domain/models';
 
 /** Sự kiện của module Server. */
 declare module '@/shared/event-bus/events' {
@@ -23,6 +23,12 @@ declare module '@/shared/event-bus/events' {
     'server.added': { serverId: string };
     /** (Realtime) Người dùng không còn ở trong server (bị xóa, bị cấm, hoặc server bị xóa). */
     'server.removed': { serverId: string; reason: string };
+    /** (Realtime) Chủ server đổi tên / mô tả / cách tham gia. */
+    'server.updated': { serverId: string };
+    /** (Realtime) Category được thêm / xóa. */
+    'server.channelsChanged': { serverId: string };
+    /** Vai trò của một thành viên thay đổi. */
+    'member.roleChanged': { serverId: string; userId: string; role: Role };
   }
 }
 

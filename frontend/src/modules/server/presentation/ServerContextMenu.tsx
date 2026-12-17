@@ -1,10 +1,10 @@
-import { BellOff, Bell, BellRing, CheckCheck, LogOut, UserPlus } from 'lucide-react';
+import { BellOff, Bell, BellRing, CheckCheck, LogOut, Settings, UserPlus } from 'lucide-react';
 import { toast } from '@/shared/event-bus';
 import { errorMessage } from '@/shared/http';
 import { ContextMenu, type MenuItem } from '@/shared/ui';
-import { selectServerUnread, useServerStore } from '../application/serverStore';
+import { selectMyRole, selectServerUnread, useServerStore } from '../application/serverStore';
 import type { NotifyLevel, Server } from '../domain/models';
-import { MUTE_OPTIONS, NOTIFY_LEVELS, defaultSettings, describeMute, isMuted, levelLabel } from '../domain/rules';
+import { MUTE_OPTIONS, NOTIFY_LEVELS, defaultSettings, describeMute, isMuted, levelLabel, permissions } from '../domain/rules';
 import { serverService } from '../module';
 
 interface Props {
@@ -14,6 +14,7 @@ interface Props {
   onClose: () => void;
   onInvite: () => void;
   onLeave: () => void;
+  onSettings?: () => void;
 }
 
 const safe = (action: () => Promise<void> | void) => () => {
@@ -22,7 +23,8 @@ const safe = (action: () => Promise<void> | void) => () => {
     .catch((err) => toast.error(errorMessage(err, 'Không thực hiện được')));
 };
 
-export function ServerContextMenu({ server, x, y, onClose, onInvite, onLeave }: Props) {
+export function ServerContextMenu({ server, x, y, onClose, onInvite, onLeave, onSettings }: Props) {
+  const canManage = permissions.canManageMembers(useServerStore(selectMyRole(server.id)));
   const unread = useServerStore(selectServerUnread(server.id));
   const settings = useServerStore((s) => s.settings[server.id]) ?? defaultSettings;
   const muted = isMuted(settings);
@@ -55,6 +57,7 @@ export function ServerContextMenu({ server, x, y, onClose, onInvite, onLeave }: 
       onSelect: () => serverService().markServerRead(server.id),
     },
     { key: 'invite', icon: <UserPlus size={16} />, label: 'Mời vào máy chủ', separatorBefore: true, onSelect: onInvite },
+    ...(canManage && onSettings ? [{ key: 'settings', icon: <Settings size={16} />, label: 'Cài đặt server', onSelect: onSettings }] : []),
     muteItem,
     {
       key: 'notify',

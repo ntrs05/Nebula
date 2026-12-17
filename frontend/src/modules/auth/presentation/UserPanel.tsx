@@ -15,7 +15,7 @@ export function UserPanel({ actions }: { actions?: ReactNode }) {
   return (
     <div className="flex items-center gap-1.5 border-t border-white/5 bg-ink-900/80 px-2 py-2">
       <IdentityHover user={user}>
-        <Avatar src={user.avatarUrl} name={user.displayName} size={34} status="online" />
+        <Avatar src={user.avatarUrl} name={user.displayName} size={34} status={user.status ?? 'online'} />
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-sm font-semibold text-white">{user.displayName}</span>
           <span className="block truncate text-xs text-muted">@{user.username}</span>

@@ -40,6 +40,11 @@ internal sealed class EfConversationRepository(MessagingDbContext db) : IConvers
         => db.ConversationMembers.FirstOrDefaultAsync(m => m.ConversationId == conversationId && m.UserId == userId, ct);
     public async Task AddMemberAsync(ConversationMember member, CancellationToken ct) => await db.ConversationMembers.AddAsync(member, ct);
 
+    // một câu lệnh: "đọc rồi mới thêm" sẽ trùng khóa khi hai yêu cầu chạy song song
+    public Task MarkReadAsync(Guid conversationId, Guid userId, DateTime now, CancellationToken ct)
+        => db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO msg_conversation_members (ConversationId, UserId, JoinedAt, LastReadAt, IsArchived) VALUES ({conversationId}, {userId}, {now}, {now}, 0) ON DUPLICATE KEY UPDATE LastReadAt = {now}", ct);
+
     public async Task<IReadOnlyList<Guid>> ListChannelMemberIdsAsync(Guid conversationId, CancellationToken ct)
         => await db.ChannelMembers.AsNoTracking().Where(m => m.ConversationId == conversationId).Select(m => m.UserId).ToListAsync(ct);
     public async Task<IReadOnlyList<ChannelMember>> ListChannelMembersAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken ct)
@@ -98,6 +103,22 @@ internal sealed class EfMessageRepository(MessagingDbContext db) : IMessageRepos
     }
 
     public async Task AddAsync(Message message, CancellationToken ct) => await db.Messages.AddAsync(message, ct);
+
+    public async Task<(int Count, int Mentions)> CountSinceAsync(Guid conversationId, Guid userId, DateTime since, int cap, CancellationToken ct)
+    {
+        var unread = db.Messages.AsNoTracking()
+            .Where(m => m.ConversationId == conversationId && m.SenderId != userId && m.DeletedAt == null && m.CreatedAt > since);
+        var count = await unread.Take(cap).CountAsync(ct);
+        var mentions = count == 0 ? 0 : await unread.Where(m => m.Mentions.Any(x => x.UserId == userId)).Take(cap).CountAsync(ct);
+        return (count, mentions);
+    }
+
+    public async Task<IReadOnlyList<Message>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+        => await db.Messages.AsNoTracking().Where(m => ids.Contains(m.Id)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Guid>> ListConversationIdsWithFileAsync(Guid fileId, CancellationToken ct)
+        => await db.Messages.AsNoTracking().Where(m => m.DeletedAt == null && m.Attachments.Any(a => a.FileId == fileId))
+            .Select(m => m.ConversationId).Distinct().ToListAsync(ct);
 
     public async Task<IReadOnlyList<PinnedMessage>> ListPinsAsync(Guid conversationId, CancellationToken ct)
         => await db.PinnedMessages.AsNoTracking().Where(p => p.ConversationId == conversationId).ToListAsync(ct);

@@ -1,12 +1,18 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Mic } from 'lucide-react';
+import { Bell, Files, Mic } from 'lucide-react';
 import { SettingsPage, type ExtraSettingsTab } from '@/modules/auth';
+import { MyFiles } from '@/modules/chat';
+import { NotificationSettings } from '@/modules/notifications';
 import { VoiceSettingsPanel } from '@/modules/voice';
 import { useSettingsModal } from '@/shared/ui';
 
 /** Tab do module khác đóng góp cho Cài đặt — chỗ GHÉP duy nhất là ở đây (app/). */
-const extraTabs: ExtraSettingsTab[] = [{ id: 'voice', label: 'Giọng nói & Video', icon: Mic, render: () => <VoiceSettingsPanel /> }];
+const extraTabs: ExtraSettingsTab[] = [
+  { id: 'notifications', label: 'Thông báo', icon: Bell, render: () => <NotificationSettings /> },
+  { id: 'files', label: 'Tệp của tôi', icon: Files, render: () => <MyFiles /> },
+  { id: 'voice', label: 'Giọng nói & Video', icon: Mic, render: () => <VoiceSettingsPanel /> },
+];
 
 /** Cài đặt dạng popup phủ lên ứng dụng (giống Discord): bấm ✕, bấm ra ngoài khung hoặc nhấn Esc để đóng. */
 export function SettingsModal() {

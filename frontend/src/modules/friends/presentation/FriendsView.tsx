@@ -14,7 +14,7 @@ type Tab = 'all' | 'pending' | 'add';
 function Row({ user, sub, children }: { user: FriendUser; sub?: ReactNode; children?: ReactNode }) {
   return (
     <li className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 hover:border-white/5 hover:bg-ink-750">
-      <Avatar src={user.avatarUrl} name={user.displayName} size={40} status={isOnline(user) ? 'online' : 'offline'} />
+      <Avatar src={user.avatarUrl} name={user.displayName} size={40} status={user.status === 'Idle' ? 'idle' : user.status === 'DoNotDisturb' ? 'dnd' : isOnline(user) ? 'online' : 'offline'} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold text-white">{user.displayName}</span>
         <span className="block truncate text-xs text-muted">{sub ?? (user.username ? `@${user.username}` : '')}</span>

@@ -18,6 +18,7 @@ import {
 import { authService } from '../module';
 import { IdentityBadge } from './IdentityCard';
 import { PasswordInput } from './PasswordInput';
+import { PresenceCard } from './PresenceCard';
 
 /** Tab do module khác (vd Voice) gắn thêm vào Cài đặt. */
 export interface ExtraSettingsTab {
@@ -94,6 +95,8 @@ function AccountTab({ user }: { user: User }) {
   return (
     <div className="space-y-5">
       <IdentityBadge user={user} />
+
+      <PresenceCard user={user} />
 
       <Card title="Thông tin tài khoản">
         <dl className="grid gap-3 text-sm sm:grid-cols-2">

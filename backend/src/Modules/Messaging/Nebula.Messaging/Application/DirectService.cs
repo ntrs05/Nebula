@@ -26,6 +26,11 @@ public sealed class DirectService(IConversationRepository conversations, IIdenti
             await conversations.AddMemberAsync(ConversationMember.Create(conversation.Id, otherUserId), ct);
             await uow.SaveChangesAsync(ct);
         }
+        else if (await conversations.GetMemberAsync(conversation.Id, userId, ct) is { IsArchived: true } state)
+        {
+            state.SetArchived(false);   // chủ động mở lại thì hết ẩn
+            await uow.SaveChangesAsync(ct);
+        }
         return Result.Success(new DirectDto(conversation.Id, otherUserId, false, null, false, await OtherAsync(otherUserId, ct), isFriend));
     }
 

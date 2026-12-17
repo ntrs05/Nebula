@@ -31,6 +31,18 @@ export class HttpDirectRepository implements DirectRepository {
     return (await http<DirectDto[]>('/direct')).map(toChat);
   }
 
+  async listArchived(): Promise<DirectChat[]> {
+    return (await http<DirectDto[]>('/direct', { query: { archived: 'true' } })).map(toChat);
+  }
+
+  setArchived(conversationId: string, archived: boolean): Promise<void> {
+    return http<void>(`/direct/${conversationId}/archive`, { method: 'PUT', body: { archived } });
+  }
+
+  clear(conversationId: string): Promise<void> {
+    return http<void>(`/direct/${conversationId}`, { method: 'DELETE' });
+  }
+
   async open(userId: string): Promise<DirectChat> {
     return toChat(await http<DirectDto>('/direct', { method: 'POST', body: { userId } }));
   }

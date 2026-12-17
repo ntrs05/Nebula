@@ -116,6 +116,9 @@ public sealed class Notifier(INotificationRepository repo, INotificationsUnitOfW
 
         var dnd = (await repo.GetPreferencesAsync(items.Select(i => i.UserId), ct)).Where(p => p.DoNotDisturb).Select(p => p.UserId).ToHashSet();
         var actors = await identity.GetUsersAsync(items.Where(i => i.ActorId is not null).Select(i => i.ActorId!.Value).Distinct().ToList(), ct);
+        // đang đặt trạng thái "Không làm phiền" thì cũng không đẩy thông báo tức thời (vẫn lưu vào hộp thư)
+        var recipients = await identity.GetUsersAsync(items.Select(i => i.UserId).Distinct().ToList(), ct);
+        dnd.UnionWith(recipients.Values.Where(u => u.Status == "DoNotDisturb").Select(u => u.Id));
         foreach (var item in items.Where(i => !dnd.Contains(i.UserId)))
             await realtime.PushToUsersAsync([item.UserId], "NotificationReceived", NotificationDto.From(item, actors), ct);
     }

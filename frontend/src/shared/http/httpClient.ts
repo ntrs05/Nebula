@@ -1,5 +1,6 @@
 import { config } from '../config';
 import { ApiError } from './ApiError';
+import { refreshSession } from './session';
 import { tokenStore } from './tokenStore';
 
 type Query = Record<string, string | number | undefined>;
@@ -37,24 +38,32 @@ async function parseError(res: Response): Promise<ApiError> {
   return new ApiError(message, res.status, code);
 }
 
+/**
+ * fetch kèm access token. Gặp 401 thì làm mới phiên rồi gửi lại một lần;
+ * làm mới không được thì báo để ứng dụng đưa người dùng về trang đăng nhập.
+ */
+export async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const send = (token: string | null) =>
+    fetch(url, { ...init, headers: { ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+
+  const token = tokenStore.get();
+  let res = await send(token);
+  if (res.status !== 401 || !token) return res;
+  if (tokenStore.get() !== token || (await refreshSession())) res = await send(tokenStore.get());
+  if (res.status === 401) unauthorizedHandler?.();
+  return res;
+}
+
 /** HTTP client tối giản cho REST API (tầng hạ tầng). */
 export async function http<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const token = tokenStore.get();
-  const res = await fetch(buildUrl(path, opts.query), {
+  const res = await authFetch(buildUrl(path, opts.query), {
     method: opts.method ?? 'GET',
     signal: opts.signal,
     keepalive: opts.keepalive,
-    headers: {
-      ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    headers: opts.body !== undefined ? { 'Content-Type': 'application/json' } : {},
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
-  if (!res.ok) {
-    // Token hết hạn / tài khoản bị khóa: báo để ứng dụng đưa người dùng về trang đăng nhập.
-    if (res.status === 401 && token) unauthorizedHandler?.();
-    throw await parseError(res);
-  }
+  if (!res.ok) throw await parseError(res);
   if (res.status === 204) return undefined as T;
   const text = await res.text();   // một số API trả 200 không có body
   return (text ? JSON.parse(text) : undefined) as T;
@@ -71,6 +80,7 @@ export function uploadWithProgress<T>(
   path: string,
   form: FormData,
   onProgress?: (ratio: number) => void,
+  retried = false,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -83,6 +93,12 @@ export function uploadWithProgress<T>(
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve(JSON.parse(xhr.responseText) as T);
+      } else if (xhr.status === 401 && token && !retried) {
+        refreshSession().then((ok) => {
+          if (ok) return uploadWithProgress<T>(path, form, onProgress, true).then(resolve, reject);
+          unauthorizedHandler?.();
+          reject(new ApiError('Phiên đăng nhập đã hết hạn', 401));
+        }, reject);
       } else {
         let message = 'Tải lên thất bại';
         try {

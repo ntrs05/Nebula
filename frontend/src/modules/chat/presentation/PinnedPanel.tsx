@@ -5,7 +5,7 @@ import { errorMessage } from '@/shared/http';
 import { formatDateTime } from '@/shared/lib';
 import { Avatar, IconButton, Spinner } from '@/shared/ui';
 import { useChatStore } from '../application/chatStore';
-import { stripMentions } from '../domain/rules';
+import { decodeMentions } from '../domain/mentions';
 import { chatService } from '../module';
 
 const EMPTY: never[] = [];
@@ -78,7 +78,7 @@ export function PinnedButton({ channelId, canUnpin }: { channelId: string; canUn
                       <span className="truncate text-sm font-semibold text-white">{m.author.displayName}</span>
                       <time className="ml-auto shrink-0 text-[11px] text-muted">{formatDateTime(m.createdAt)}</time>
                     </div>
-                    <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap break-words text-sm text-slate-300">{stripMentions(m.content) || '(tệp đính kèm)'}</p>
+                    <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap break-words text-sm text-slate-300">{decodeMentions(m.content, m.mentions) || '(tệp đính kèm)'}</p>
                     <div className="mt-2 flex items-center gap-3 text-xs">
                       <button onClick={() => void jump(m.id)} className="font-semibold text-brand-300 hover:underline">
                         Đi tới tin nhắn

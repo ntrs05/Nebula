@@ -7,10 +7,15 @@ export interface User extends UserProfile {
   bio: string;
   hasPassword: boolean;
   isAdmin: boolean;
+  status: UserStatus;
+  typingIndicator: boolean;
 }
+
+export type UserStatus = 'online' | 'idle' | 'dnd';
 
 export interface AuthSession {
   token: string;
+  refreshToken?: string;
   user: User;
 }
 
@@ -25,6 +30,13 @@ export interface RegisterInput {
   password: string;
   confirmPassword: string;
   avatarUrl: string;
+}
+
+/** Đăng ký đang chờ nhập mã OTP đã gửi tới email. */
+export interface PendingRegistration {
+  ticket: string;
+  email: string;
+  resendAfterSeconds: number;
 }
 
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
