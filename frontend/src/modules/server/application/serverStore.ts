@@ -1,11 +1,12 @@
 import { create } from 'zustand';
-import type { Channel, Invitation, Member, Role, Server, ServerSettings } from '../domain/models';
+import type { Category, Channel, Invitation, Member, Role, Server, ServerSettings } from '../domain/models';
 
 interface ServerState {
   meId: string | null;
   servers: Server[];
   serversLoaded: boolean;
   channels: Record<string, Channel[]>;
+  categories: Record<string, Category[]>;
   members: Record<string, Member[]>;
   activeServerId: string | null;
   activeChannelId: string | null;
@@ -20,6 +21,7 @@ const initial: ServerState = {
   servers: [],
   serversLoaded: false,
   channels: {},
+  categories: {},
   members: {},
   activeServerId: null,
   activeChannelId: null,

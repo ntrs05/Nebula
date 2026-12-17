@@ -7,7 +7,7 @@ import type { Server } from '../domain/models';
 import { serverService } from '../module';
 
 /** Xác nhận rời server. Chủ server không rời được nên hiện lý do thay vì nút. */
-export function LeaveServerModal({ server, open, onClose }: { server: Server; open: boolean; onClose: () => void }) {
+export function LeaveServerModal({ server, open, onClose, onTransfer }: { server: Server; open: boolean; onClose: () => void; onTransfer?: () => void }) {
   const role = useServerStore(selectMyRole(server.id));
   const isOwner = role === 'owner';
   const [busy, setBusy] = useState(false);
@@ -37,10 +37,12 @@ export function LeaveServerModal({ server, open, onClose }: { server: Server; op
           <Button variant="ghost" onClick={onClose}>
             Hủy
           </Button>
-          {!isOwner && (
+          {!isOwner ? (
             <Button variant="danger" loading={busy} onClick={() => void leave()}>
               Rời server
             </Button>
+          ) : (
+            onTransfer && <Button onClick={onTransfer}>Chọn chủ mới</Button>
           )}
         </>
       }

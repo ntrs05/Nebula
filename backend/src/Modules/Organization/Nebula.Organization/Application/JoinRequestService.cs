@@ -50,7 +50,14 @@ public sealed class JoinRequestService(
         var server = await servers.GetAsync(serverId, ct);
         if (server is null) return ServerNotFound;
         if (!server.CanManageMembers(await ActorAsync(actorId, ct))) return Error.Forbidden("JoinRequest.NoPermission", "Bạn không có quyền xem danh sách này.");
-        return Result.Success<IReadOnlyList<JoinRequestDto>>((await requests.ListPendingForServerAsync(serverId, ct)).Select(JoinRequestDto.From).ToList());
+        // chỉ yêu cầu xin vào (lời mời thì người được mời tự trả lời), kèm tên để hiển thị
+        var pending = (await requests.ListPendingForServerAsync(serverId, ct)).Where(r => r.Type == JoinRequestType.Request).ToList();
+        var users = await identity.GetUsersAsync(pending.Select(r => r.UserId).ToList(), ct);
+        return Result.Success<IReadOnlyList<JoinRequestDto>>(pending.Select(r =>
+        {
+            var u = users.GetValueOrDefault(r.UserId);
+            return JoinRequestDto.From(r) with { DisplayName = u?.DisplayName ?? "Người dùng đã xóa", AvatarUrl = u?.AvatarUrl };
+        }).ToList());
     }
 
     public async Task<IReadOnlyList<JoinRequestDto>> ListMineAsync(Guid userId, CancellationToken ct)

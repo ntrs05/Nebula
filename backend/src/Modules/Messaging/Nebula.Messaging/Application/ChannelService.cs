@@ -47,6 +47,7 @@ public sealed class ChannelService(IConversationRepository conversations, IOrgan
         if (created.IsFailure) return created.Error;
         await conversations.AddCategoryAsync(created.Value, ct);
         await uow.SaveChangesAsync(ct);
+        await bus.PublishAsync(new ChannelsChanged(serverId), ct);
         return Result.Success(new CategoryDto(created.Value.Id, created.Value.Name, created.Value.Position, []));
     }
 
@@ -59,6 +60,7 @@ public sealed class ChannelService(IConversationRepository conversations, IOrgan
             return Result.Failure(Error.Conflict("Category.NotEmpty", "Hãy xóa hết kênh trong category trước."));
         conversations.RemoveCategory(category);
         await uow.SaveChangesAsync(ct);
+        await bus.PublishAsync(new ChannelsChanged(category.ServerId), ct);
         return Result.Success();
     }
 
@@ -121,7 +123,17 @@ public sealed class ChannelService(IConversationRepository conversations, IOrgan
             return Result.Success(ChannelDto.From(channel));
         }
         await uow.SaveChangesAsync(ct);
+        // đổi tên / chủ đề: gửi lại kênh cho những người thấy được nó
+        await bus.PublishAsync(new ChannelCreated(channel.Id, channel.ServerId!.Value, await ViewersAsync(channel, ct)), ct);
         return Result.Success(ChannelDto.From(channel));
+    }
+
+    private async Task<IReadOnlyList<Guid>> ViewersAsync(Conversation channel, CancellationToken ct)
+    {
+        var members = await organization.GetMemberIdsAsync(channel.ServerId!.Value, ct);
+        if (!channel.IsPrivate) return members;
+        var allowed = await conversations.ListChannelMemberIdsAsync(channel.Id, ct);
+        return allowed.Where(members.Contains).ToList();
     }
 
     // thành viên kênh riêng tư
@@ -178,8 +190,10 @@ public sealed class ChannelService(IConversationRepository conversations, IOrgan
         var channel = await conversations.GetAsync(channelId, ct);
         if (channel is null || channel.IsDirect) return Result.Failure(ChannelNotFound);
         if (!(await organization.GetAccessAsync(channel.ServerId!.Value, userId, ct)).CanManage) return Result.Failure(NoManage);
+        var viewers = await ViewersAsync(channel, ct);
         conversations.Remove(channel);   // DB tự xóa tin nhắn, ghim (cascade)
         await uow.SaveChangesAsync(ct);
+        await bus.PublishAsync(new ChannelRemoved(channelId, channel.ServerId!.Value, viewers), ct);
         return Result.Success();
     }
 

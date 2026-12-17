@@ -30,9 +30,10 @@ public sealed record ServerDetailDto(
         g.IsMember(viewerId) ? g.InviteCode : null);
 }
 
-public sealed record ServerBanDto(Guid UserId, string? Reason, Guid BannedBy, DateTime BannedAt);
+public sealed record ServerBanDto(Guid UserId, string? Reason, Guid BannedBy, DateTime BannedAt, string DisplayName = "", string? AvatarUrl = null);
 
-public sealed record JoinRequestDto(Guid Id, Guid ServerId, Guid UserId, string Type, string Status, Guid CreatedBy, DateTime CreatedAt)
+public sealed record JoinRequestDto(Guid Id, Guid ServerId, Guid UserId, string Type, string Status, Guid CreatedBy, DateTime CreatedAt,
+    string DisplayName = "", string? AvatarUrl = null)
 {
     public static JoinRequestDto From(JoinRequest r) => new(r.Id, r.ServerId, r.UserId, r.Type.ToString(), r.Status.ToString(), r.CreatedBy, r.CreatedAt);
 }

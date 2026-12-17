@@ -36,7 +36,8 @@ export function ServerPage() {
     return () => {
       cancelled = true;
     };
-  }, [serverId, channelId, serversLoaded, isMember, navigate]);
+    // !!channel: kênh đang xem bị xóa thì chọn kênh khác
+  }, [serverId, channelId, serversLoaded, isMember, navigate, !!channel]);
 
   if (serversLoaded && !isMember) return <Navigate to="/app" replace />;
   if (!channel) {

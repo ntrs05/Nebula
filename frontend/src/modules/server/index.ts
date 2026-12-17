@@ -4,7 +4,7 @@
  */
 import './events';
 
-export { initServerModule, serverService } from './module';
+export { initServerModule, serverService, serverAdminService } from './module';
 export {
   useServerStore,
   selectActiveServer,

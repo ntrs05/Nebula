@@ -13,11 +13,13 @@ interface Props {
   serverId: string;
   open: boolean;
   defaultType?: ChannelType;
+  /** Tạo trong category này (bấm "+" ở tiêu đề category). */
+  categoryId?: string | null;
   onClose: () => void;
 }
 
 /** UC03 — Tạo Kênh (Text / Voice). Chỉ hiển thị cho Admin. */
-export function CreateChannelModal({ serverId, open, defaultType = 'text', onClose }: Props) {
+export function CreateChannelModal({ serverId, open, defaultType = 'text', categoryId = null, onClose }: Props) {
   const navigate = useNavigate();
   const [type, setType] = useState<ChannelType>(defaultType);
   const [name, setName] = useState('');
@@ -45,7 +47,7 @@ export function CreateChannelModal({ serverId, open, defaultType = 'text', onClo
     setLoading(true);
     setError('');
     try {
-      const channel = await serverService().createChannel(serverId, { name, type, topic, isPrivate, memberIds: picked });
+      const channel = await serverService().createChannel(serverId, { name, type, topic, isPrivate, memberIds: picked, categoryId });
       onClose();
       if (channel.type === 'text') navigate(`/app/${serverId}/${channel.id}`);
     } catch (err) {

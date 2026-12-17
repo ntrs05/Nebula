@@ -16,6 +16,9 @@ public sealed record MemberRemovedFromServer(Guid ServerId, string ServerName, G
 public sealed record MemberRoleChanged(Guid ServerId, string ServerName, Guid UserId, string NewRole, Guid ActorId) : IntegrationEvent;
 public sealed record JoinRequestCreated(Guid RequestId, Guid ServerId, string ServerName, Guid UserId, string Type, IReadOnlyList<Guid> NotifyUserIds, Guid ActorId) : IntegrationEvent;
 public sealed record SystemSettingChanged(string Key, string Value, Guid ActorId) : IntegrationEvent;
+public sealed record ServerUpdated(Guid ServerId, IReadOnlyList<Guid> MemberIds) : IntegrationEvent;
+// category được thêm / xóa: client tải lại danh sách kênh
+public sealed record ChannelsChanged(Guid ServerId) : IntegrationEvent;
 
 public sealed record MessageSent(
     Guid MessageId, Guid ConversationId, Guid? ServerId, Guid SenderId,

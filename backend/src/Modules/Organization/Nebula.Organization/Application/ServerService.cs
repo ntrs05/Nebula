@@ -50,7 +50,8 @@ public sealed class ServerService(
     }
 
     public Task<Result> UpdateAsync(Guid actorId, Guid serverId, UpdateServerRequest req, CancellationToken ct)
-        => ChangeAsync(actorId, serverId, (g, a) => g.Update(a, req.Name, req.Description, req.AvatarUrl, req.JoinPolicy), null, ct);
+        => ChangeAsync(actorId, serverId, (g, a) => g.Update(a, req.Name, req.Description, req.AvatarUrl, req.JoinPolicy),
+            g => new ServerUpdated(g.Id, g.Members.Select(m => m.UserId).ToList()), ct);
 
     public async Task<Result> DeleteAsync(Guid actorId, Guid serverId, CancellationToken ct)
     {
@@ -143,7 +144,12 @@ public sealed class ServerService(
         var server = await servers.GetAsync(serverId, ct);
         if (server is null) return ServerNotFound;
         if (!server.CanManageMembers(await ActorAsync(actorId, ct))) return Error.Forbidden("Server.NoPermission", "Bạn không có quyền xem danh sách cấm.");
-        return Result.Success<IReadOnlyList<ServerBanDto>>(server.Bans.Select(b => new ServerBanDto(b.UserId, b.Reason, b.BannedBy, b.CreatedAt)).ToList());
+        var users = await identity.GetUsersAsync(server.Bans.Select(b => b.UserId).ToList(), ct);
+        return Result.Success<IReadOnlyList<ServerBanDto>>(server.Bans.Select(b =>
+        {
+            var u = users.GetValueOrDefault(b.UserId);
+            return new ServerBanDto(b.UserId, b.Reason, b.BannedBy, b.CreatedAt, u?.DisplayName ?? "Người dùng đã xóa", u?.AvatarUrl);
+        }).ToList());
     }
 
     public Task<Result> SetRoleAsync(Guid actorId, Guid serverId, Guid userId, ServerRole role, CancellationToken ct)

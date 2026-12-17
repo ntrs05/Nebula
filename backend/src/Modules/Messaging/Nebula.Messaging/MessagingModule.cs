@@ -49,6 +49,10 @@ public static class MessagingModule
         services.AddEventHandler<UserDisconnected, VoiceCleanupHandler>();
         services.AddEventHandler<MemberRemovedFromServer, VoiceCleanupHandler>();
         services.AddEventHandler<ServerDeleted, VoiceCleanupHandler>();
+        services.AddEventHandler<ChannelRemoved, VoiceCleanupHandler>();
+        services.AddEventHandler<MemberRoleChanged, ServerMembershipRealtimeHandler>();
+        services.AddEventHandler<ServerUpdated, ServerChangedRealtimeHandler>();
+        services.AddEventHandler<ChannelsChanged, ServerChangedRealtimeHandler>();
         return services;
     }
 
