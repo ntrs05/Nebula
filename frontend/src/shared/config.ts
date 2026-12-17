@@ -2,6 +2,14 @@
  * Cấu hình toàn cục — đọc từ biến môi trường của Vite (.env).
  * Frontend luôn gọi REST API + SignalR của backend Nebula (ASP.NET Core).
  */
+/**
+ * Đường dẫn "/api/..." do backend trả về (vd ảnh đại diện). Khi frontend và backend khác địa chỉ
+ * (VITE_API_BASE_URL là URL đầy đủ) thì phải gắn thêm địa chỉ backend.
+ */
+export function backendUrl(path: string, apiBase: string = config.apiBaseUrl): string {
+  return path.startsWith('/api/') && /^https?:\/\//.test(apiBase) ? new URL(path, apiBase).href : path;
+}
+
 export const config = {
   appName: 'Nebula',
   /** REST API. Mặc định đi qua proxy của Vite (/api → backend) nên không bị chặn CORS. */

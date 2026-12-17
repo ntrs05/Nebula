@@ -160,7 +160,7 @@ export function ChannelSidebar({ serverId, renderVoiceExtra, renderInviteExtra, 
             <span className="block truncate font-display text-[15px] font-bold text-white drop-shadow">{server.name}</span>
             {isAdmin && (
               <span className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-nova-500/25 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-nova-300">
-                <ShieldCheck size={11} /> Quản trị viên
+                <ShieldCheck size={11} /> Chủ server
               </span>
             )}
           </span>

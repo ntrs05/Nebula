@@ -48,9 +48,15 @@ function expiresAt(token: string): number {
   }
 }
 
-/** Access token còn dùng được ít nhất 30 giây nữa (làm mới nếu cần). Dùng cho SignalR. */
-export async function freshAccessToken(): Promise<string | null> {
-  const token = tokenStore.get();
-  if (token && expiresAt(token) - Date.now() < 30_000) await refreshSession().catch(() => false);
-  return tokenStore.get();
+const stillValid = (token: string) => expiresAt(token) - Date.now() > 30_000;
+
+/**
+ * Token cho kết nối SignalR: dùng `token` lúc kết nối khi còn hạn,
+ * sắp hết hạn (vd tự kết nối lại sau nhiều giờ) thì lấy token đã làm mới.
+ */
+export async function usableAccessToken(token: string): Promise<string> {
+  if (stillValid(token)) return token;
+  const stored = tokenStore.get();
+  if (!stored || !stillValid(stored)) await refreshSession().catch(() => false);
+  return tokenStore.get() ?? token;
 }

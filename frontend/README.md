@@ -141,16 +141,16 @@ Composer ─► ChatService.send()
 
 ## 4. Kết nối backend thật
 
-Backend là **Nebula** (`../../Nebula`, ASP.NET Core + MySQL). Chạy theo thứ tự:
+Backend là **Nebula** (`../backend`, ASP.NET Core + MySQL). Chạy theo thứ tự:
 
 ```powershell
 # 1) Backend (cổng 5000)
-cd ..\..\Nebula
+cd backend
 docker compose up -d --build
 curl http://localhost:5000/health
 
 # 2) Frontend
-cd ..\discord_screenshots\frontend
+cd ..\frontend
 copy .env.example .env      # rồi điền VITE_GOOGLE_CLIENT_ID nếu muốn dùng nút Google
 npm install
 npm run dev                 # http://localhost:5173
@@ -209,7 +209,9 @@ npx vitest run src/integration
 ```
 
 Chạy chính code hạ tầng của frontend (đăng ký → nhóm → kênh → tin nhắn → typing → upload → voice → AI → bị kick) với hai
-người dùng và hai kết nối SignalR. Mặc định bị bỏ qua khi không đặt `VITE_NEBULA_TEST_URL`.
+người dùng và hai kết nối SignalR. `nebula-features.integration.test.ts` kiểm tra bảo mật và quản lý server qua API; phần admin
+cần thêm `VITE_NEBULA_ADMIN_EMAIL` / `VITE_NEBULA_ADMIN_PASSWORD`. Nên đặt `RATE_LIMIT_AUTH` lớn khi chạy test.
+Mặc định bị bỏ qua khi không đặt `VITE_NEBULA_TEST_URL`.
 
 ---
 
@@ -220,6 +222,14 @@ người dùng và hai kết nối SignalR. Mặc định bị bỏ qua khi khô
 - Nguồn hình ảnh & giấy phép: xem [CREDITS.md](CREDITS.md).
 
 ---
+
+## Quản lý server, nhắc tên, cài đặt
+
+- **Cài đặt server** (menu tên server hoặc chuột phải vào biểu tượng): tổng quan, thành viên, bị cấm, yêu cầu vào. Nút ⋮ cạnh thành viên để phong / hạ quyền, chuyển chủ, xóa, cấm.
+- **Kênh:** biểu tượng bánh răng khi rê chuột để đổi tên, chủ đề, quyền truy cập, xóa. Category tạo từ menu tên server.
+- **@nhắc tên:** gõ `@` rồi chọn. **Trả lời:** nút ↩ trên tin nhắn. **Tìm kiếm:** nút lọc theo người gửi và ngày.
+- **Chat 1-1:** chuột phải để ẩn hoặc xóa lịch sử phía mình.
+- **Cài đặt người dùng:** trạng thái, thông báo, tệp đã tải lên. Admin có thêm tab bật / tắt quyền tạo server.
 
 ## 6. Bạn bè, mời vào server, tắt âm — dùng thế nào
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { backendUrl } from '../config';
 import { cn, initials } from '../lib';
 
 interface AvatarProps {
@@ -19,7 +20,7 @@ export function Avatar({ src, name, size = 40, speaking, status, className }: Av
     >
       {src && !broken ? (
         <img
-          src={src}
+          src={backendUrl(src)}
           alt={name}
           onError={() => setBroken(true)}
           className="h-full w-full rounded-full bg-ink-600 object-cover"

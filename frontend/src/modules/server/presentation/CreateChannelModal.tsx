@@ -66,7 +66,7 @@ export function CreateChannelModal({ serverId, open, defaultType = 'text', categ
       title="Tạo kênh"
       description={
         <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck size={14} className="text-nova-400" /> Quyền dành cho quản trị viên
+          <ShieldCheck size={14} className="text-nova-400" /> Quyền dành cho chủ server
         </span>
       }
     >

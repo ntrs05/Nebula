@@ -295,7 +295,7 @@ export class ServerService {
   async createChannel(serverId: string, input: CreateChannelInput): Promise<Channel> {
     const s = useServerStore.getState();
     const role = s.members[serverId]?.find((m) => m.user.id === s.meId)?.role;
-    if (!permissions.canCreateChannel(role)) throw new ApiError('Chỉ quản trị viên mới được tạo kênh', 403);
+    if (!permissions.canCreateChannel(role)) throw new ApiError('Chỉ chủ server mới được tạo kênh', 403);
     const error = validateChannel(input);
     if (error) throw new ApiError(error, 400);
     const channel = await this.repo.createChannel(serverId, {
