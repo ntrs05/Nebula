@@ -99,6 +99,9 @@ internal sealed class EfMessageRepository(MessagingDbContext db) : IMessageRepos
 
     public async Task AddAsync(Message message, CancellationToken ct) => await db.Messages.AddAsync(message, ct);
 
+    public async Task<IReadOnlyList<Message>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+        => await db.Messages.AsNoTracking().Where(m => ids.Contains(m.Id)).ToListAsync(ct);
+
     public async Task<IReadOnlyList<Guid>> ListConversationIdsWithFileAsync(Guid fileId, CancellationToken ct)
         => await db.Messages.AsNoTracking().Where(m => m.DeletedAt == null && m.Attachments.Any(a => a.FileId == fileId))
             .Select(m => m.ConversationId).Distinct().ToListAsync(ct);

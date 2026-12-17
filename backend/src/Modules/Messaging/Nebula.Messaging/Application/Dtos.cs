@@ -7,11 +7,16 @@ public sealed record ReactionDto(string Emoji, int Count, IReadOnlyList<Guid> Us
 
 public sealed record AuthorDto(Guid Id, string DisplayName, string Username, string? AvatarUrl);
 
+public sealed record MentionDto(Guid Id, string DisplayName);
+// đoạn trích của tin được trả lời
+public sealed record ReplyPreviewDto(Guid Id, string AuthorName, string Content, bool IsDeleted);
+
 public sealed record MessageDto(
     Guid Id, Guid ConversationId, Guid SenderId, string Content, Guid? ReplyToId,
     DateTime CreatedAt, DateTime? EditedAt, bool IsDeleted, bool IsPinned,
     IReadOnlyList<Guid> Mentions, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<ReactionDto> Reactions,
-    Guid? ServerId = null, AuthorDto? Author = null)
+    Guid? ServerId = null, AuthorDto? Author = null,
+    IReadOnlyList<MentionDto>? MentionedUsers = null, ReplyPreviewDto? ReplyTo = null)
 {
     public static MessageDto From(Message m, bool isPinned = false) => new(
         m.Id, m.ConversationId, m.SenderId, m.Content, m.ReplyToId, m.CreatedAt, m.EditedAt, m.IsDeleted, isPinned,

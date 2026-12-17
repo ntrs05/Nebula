@@ -1,22 +1,23 @@
 import { Fragment, type ReactNode } from 'react';
+import { decodeMentions } from '../domain/mentions';
 
 const TOKEN_RE = /(https?:\/\/[^\s]+)|(\*\*[^*]+\*\*)|(`[^`]+`)|(<@[0-9a-fA-F-]{36}>)/g;
 
 /** Hiển thị nội dung: tự nhận link, **in đậm**, `code`, xuống dòng. Không dùng innerHTML (tránh XSS). */
-export function MessageContent({ text, highlight }: { text: string; highlight?: string }) {
+export function MessageContent({ text, highlight, mentions }: { text: string; highlight?: string; mentions?: Array<{ id: string; name: string }> }) {
   return (
     <>
       {text.split('\n').map((line, li) => (
         <Fragment key={li}>
           {li > 0 && <br />}
-          {renderLine(line, highlight)}
+          {renderLine(line, highlight, mentions)}
         </Fragment>
       ))}
     </>
   );
 }
 
-function renderLine(line: string, highlight?: string): ReactNode[] {
+function renderLine(line: string, highlight?: string, mentions?: Array<{ id: string; name: string }>): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   for (const m of line.matchAll(TOKEN_RE)) {
@@ -32,10 +33,10 @@ function renderLine(line: string, highlight?: string): ReactNode[] {
     } else if (bold) {
       out.push(<strong key={`b${idx}`}>{bold.slice(2, -2)}</strong>);
     } else if (mention) {
-      // Backend lưu lời nhắc tên dạng <@id>; chưa có danh sách tên ở đây nên hiện chữ chung, tô nổi bật.
+      // Backend lưu lời nhắc tên dạng <@id>
       out.push(
         <span key={`m${idx}`} className="rounded bg-brand-400/20 px-1 font-medium text-brand-200">
-          @người-dùng
+          {decodeMentions(mention, mentions)}
         </span>,
       );
     } else if (code) {

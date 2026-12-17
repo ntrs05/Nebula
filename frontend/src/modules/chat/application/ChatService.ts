@@ -4,8 +4,9 @@ import { ApiError, errorMessage } from '@/shared/http';
 import { uid } from '@/shared/lib';
 import { topics, type RealtimeHub } from '@/shared/realtime';
 import type { Attachment, Message } from '../domain/models';
+import { decodeMentions } from '../domain/mentions';
 import { mergeMessages, toggleReaction, validateEdit, validateFile, validateOutgoing } from '../domain/rules';
-import type { FileStorage, MessageRepository } from './ports';
+import type { FileStorage, MessageRepository, SearchFilters } from './ports';
 import { emptyHistory, patchHistory, resetChatStore, useChatStore } from './chatStore';
 
 const TYPING_TTL = 4000;
@@ -152,7 +153,13 @@ export class ChatService {
   /** Thay bản cũ của tin bằng bản mới trong lịch sử đã tải và trong danh sách ghim (không thêm tin chưa tải). */
   private applyChanged(message: Message): void {
     patchHistory(message.channelId, (cur) => ({
-      messages: cur.messages.map((m) => (m.id === message.id ? { ...m, ...message, nonce: m.nonce, status: undefined } : m)),
+      messages: cur.messages.map((m) => {
+        if (m.id === message.id) return { ...m, ...message, nonce: m.nonce, status: undefined };
+        // tin được trả lời vừa bị sửa / xóa → cập nhật đoạn trích
+        if (m.replyTo?.id !== message.id) return m;
+        const content = decodeMentions(message.content, message.mentions).slice(0, 120);
+        return { ...m, replyTo: { ...m.replyTo, content, deleted: !!message.deleted } };
+      }),
     }));
     useChatStore.setState((s) => {
       const list = s.pins[message.channelId];
@@ -171,8 +178,13 @@ export class ChatService {
     }));
   }
 
-  search(channelId: string, query: string): Promise<Message[]> {
-    return this.repo.search(channelId, query.trim());
+  search(channelId: string, query: string, filters?: SearchFilters): Promise<Message[]> {
+    return this.repo.search(channelId, query.trim(), filters);
+  }
+
+  /** Chọn (hoặc bỏ chọn) tin để trả lời. */
+  setReplyingTo(channelId: string, message: Message | undefined): void {
+    useChatStore.setState((s) => ({ replyingTo: { ...s.replyingTo, [channelId]: message } }));
   }
 
   /** Nhảy tới một tin nhắn cũ: tải dần lịch sử cho tới khi thấy (tối đa 20 trang). */
@@ -217,6 +229,11 @@ export class ChatService {
       createdAt: new Date().toISOString(),
       status: 'sending',
     };
+    const replied = useChatStore.getState().replyingTo[target.channelId];
+    if (replied) {
+      optimistic.replyTo = { id: replied.id, authorName: replied.author.displayName, content: decodeMentions(replied.content, replied.mentions).slice(0, 120), deleted: false };
+      this.setReplyingTo(target.channelId, undefined);
+    }
     patchHistory(target.channelId, (cur) => ({ messages: mergeMessages(cur.messages, [optimistic]) }));
     await this.deliver(optimistic);
   }
@@ -252,6 +269,7 @@ export class ChatService {
         content: msg.content,
         attachmentIds: msg.attachments.map((a) => a.id),
         nonce: msg.nonce!,
+        replyToId: msg.replyTo?.id,
       });
       patchHistory(msg.channelId, (cur) => ({
         messages: mergeMessages(

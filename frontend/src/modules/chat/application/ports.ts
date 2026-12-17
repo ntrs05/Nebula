@@ -1,9 +1,16 @@
 import type { Attachment, Message, MessagePage } from '../domain/models';
 
+export interface SearchFilters {
+  senderId?: string;
+  /** Ngày dạng yyyy-mm-dd (theo giờ máy người dùng). */
+  from?: string;
+  to?: string;
+}
+
 export interface MessageRepository {
   /** UC05 — lấy lịch sử, phân trang ngược theo thời gian (cursor = id tin cũ nhất đang có). */
   list(channelId: string, opts: { before?: string; limit: number }): Promise<MessagePage>;
-  search(channelId: string, query: string): Promise<Message[]>;
+  search(channelId: string, query: string, filters?: SearchFilters): Promise<Message[]>;
   /** Đánh dấu đã đọc tới hiện tại (server lưu mốc để tính tin chưa đọc). */
   markRead(channelId: string): Promise<void>;
   /** Sửa nội dung tin của chính mình. */
@@ -16,7 +23,7 @@ export interface MessageRepository {
   /** Các tin đang được ghim trong hội thoại, mới ghim nhất trước. */
   listPins(channelId: string): Promise<Message[]>;
   /** UC04 — gửi tin nhắn (server sẽ phát 'chat.message.created' cho mọi người). */
-  send(channelId: string, input: { content: string; attachmentIds: string[]; nonce: string }): Promise<Message>;
+  send(channelId: string, input: { content: string; attachmentIds: string[]; nonce: string; replyToId?: string }): Promise<Message>;
 }
 
 export interface FileStorage {
