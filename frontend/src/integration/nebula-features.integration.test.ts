@@ -1,5 +1,6 @@
 /**
  * Kiểm thử tích hợp API cho phần bảo mật và quản lý server. Cần backend đang chạy:
+ * Đăng ký cần mã OTP: đặt VITE_NEBULA_API_LOG = file log của API và chạy API với REGISTER_EMAIL_DOMAINS=*.
  *   VITE_NEBULA_TEST_URL=http://localhost:5000 npx vitest run src/integration/nebula-features.integration.test.ts
  * Phần admin chỉ chạy khi đặt thêm VITE_NEBULA_ADMIN_EMAIL / VITE_NEBULA_ADMIN_PASSWORD (trùng ADMIN_EMAILS / ADMIN_PASSWORD).
  */
@@ -8,6 +9,21 @@ import { describe, expect, it } from 'vitest';
 const BASE = import.meta.env.VITE_NEBULA_TEST_URL;
 const ADMIN_EMAIL = import.meta.env.VITE_NEBULA_ADMIN_EMAIL;
 const ADMIN_PASSWORD = import.meta.env.VITE_NEBULA_ADMIN_PASSWORD;
+
+// Chưa cấu hình SMTP thì API (Development) in mã OTP ra log: đọc mã từ file log đó.
+const API_LOG = import.meta.env.VITE_NEBULA_API_LOG;
+
+async function otpFor(email: string): Promise<string> {
+  // @ts-expect-error môi trường test chạy trên Node, project không cài @types/node
+  const { readFileSync } = await import('node:fs');
+  const pattern = new RegExp(`${email.toLowerCase().replace(/[.+]/g, '\\$&')}: (\\d{6})`, 'g');
+  for (let i = 0; i < 40; i++) {
+    const found = [...String(readFileSync(API_LOG, 'utf8')).matchAll(pattern)].pop();
+    if (found) return found[1]!;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`Không thấy mã OTP của ${email} trong VITE_NEBULA_API_LOG`);
+}
 
 interface Session {
   accessToken: string;
@@ -40,7 +56,9 @@ async function register(name: string): Promise<Session & { email: string; name: 
   const tag = random();
   const email = `${tag}@t.vn`;
   const displayName = `${name} ${tag}`;
-  const r = await api<Session>('POST', '/auth/register', undefined, { email, displayName, password: '123456' });
+  const pending = await api('POST', '/auth/register', undefined, { email, displayName, password: '123456' });
+  expect(pending.status).toBe(200);
+  const r = await api<Session>('POST', '/auth/register/verify', undefined, { ticket: pending.data.ticket, code: await otpFor(email) });
   expect(r.status).toBe(200);
   return { ...r.data, email, name: displayName };
 }
@@ -63,7 +81,25 @@ async function createServer(owner: Session, joinPolicy = 'Open') {
   return { id: server.id as string, general: all.find((c: any) => c.kind === 'Text').id as string };
 }
 
-describe.skipIf(!BASE)('bảo mật', () => {
+describe.skipIf(!BASE || !API_LOG)('bảo mật', () => {
+  it('đăng ký phải nhập đúng mã OTP gửi về email, sai quá 5 lần thì khóa mã', async () => {
+    const email = `${random()}@t.vn`;
+    const body = { email, displayName: `Otp ${random()}`, password: '123456' };
+    const first = await api('POST', '/auth/register', undefined, body);
+    expect(first.status).toBe(200);
+    // chưa xác minh thì chưa có tài khoản, và không xin mã liên tục được
+    expect((await api('POST', '/auth/login', undefined, { email, password: '123456' })).status).toBe(403);
+    expect((await api('POST', '/auth/register', undefined, body)).status).toBe(409);
+    expect((await api('POST', '/auth/register/resend', undefined, { ticket: first.data.ticket })).status).toBe(409);
+
+    const code = await otpFor(email);
+    const wrong = code === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 5; i++)
+      expect((await api('POST', '/auth/register/verify', undefined, { ticket: first.data.ticket, code: wrong })).data.title).toBe('Auth.WrongCode');
+    expect((await api('POST', '/auth/register/verify', undefined, { ticket: first.data.ticket, code })).data.title).toBe('Auth.TooManyAttempts');
+    expect((await api('POST', '/auth/register/verify', undefined, { ticket: 'bia-dat', code })).status).toBe(403);
+  });
+
   it('refresh token chỉ dùng một lần, đăng xuất thu hồi, đổi mật khẩu đuổi thiết bị khác', async () => {
     const a = await register('Phien');
     const second = await api<Session>('POST', '/auth/refresh', undefined, { refreshToken: a.refreshToken });
@@ -116,7 +152,7 @@ describe.skipIf(!BASE)('bảo mật', () => {
   });
 });
 
-describe.skipIf(!BASE)('quản lý server và chat', () => {
+describe.skipIf(!BASE || !API_LOG)('quản lý server và chat', () => {
   it('phong quyền, cấm, gỡ cấm, chuyển chủ, duyệt yêu cầu, sửa và xóa kênh', async () => {
     const [owner, b, c] = [await register('Owner'), await register('Bee'), await register('Cee')];
     const server = await createServer(owner, 'RequestToJoin');
@@ -139,6 +175,19 @@ describe.skipIf(!BASE)('quản lý server và chat', () => {
 
     expect((await api('PUT', `/servers/${server.id}/owner`, owner.accessToken, { userId: b.user.id })).status).toBeLessThan(300);
     expect((await api('POST', `/servers/${server.id}/leave`, owner.accessToken)).status).toBeLessThan(300);
+  });
+
+  it('đánh dấu đã đọc cùng lúc nhiều lần không bị lỗi', async () => {
+    const owner = await register('Doc');
+    const server = await createServer(owner);
+    // mỗi kênh mới là một lần "chưa đọc bao giờ": các yêu cầu cùng tranh nhau tạo dòng đầu tiên
+    const statuses = new Set<number>();
+    for (let round = 0; round < 15; round++) {
+      const channel = (await api('POST', `/servers/${server.id}/channels`, owner.accessToken, { name: `k${round}`, kind: 'Text' })).data;
+      const results = await Promise.all(Array.from({ length: 6 }, () => api('PUT', `/conversations/${channel.id}/read`, owner.accessToken)));
+      results.forEach((r) => statuses.add(r.status));
+    }
+    expect([...statuses]).toEqual([204]);
   });
 
   it('nhắc tên, trả lời tin và số chưa đọc', async () => {
@@ -174,7 +223,7 @@ describe.skipIf(!BASE)('quản lý server và chat', () => {
   });
 });
 
-describe.skipIf(!BASE || !ADMIN_EMAIL || !ADMIN_PASSWORD)('admin hệ thống', () => {
+describe.skipIf(!BASE || !API_LOG || !ADMIN_EMAIL || !ADMIN_PASSWORD)('admin hệ thống', () => {
   it('email admin không đăng ký công khai được; admin tạo sẵn đăng nhập và đổi cài đặt', async () => {
     const taken = await api('POST', '/auth/register', undefined, { email: ADMIN_EMAIL, displayName: 'Gia danh', password: '123456' });
     expect(taken.status).toBe(403);

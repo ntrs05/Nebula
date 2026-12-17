@@ -2,7 +2,7 @@ import { http, tokenStore, uploadWithProgress } from '@/shared/http';
 import { wire } from '@/shared/realtime';
 import { fallbackAvatar } from '@/shared/assets';
 import type { AuthRepository } from '../application/ports';
-import type { AuthSession, LoginInput, ProfileInput, RegisterInput, User, UserStatus } from '../domain/User';
+import type { AuthSession, LoginInput, PendingRegistration, ProfileInput, RegisterInput, User, UserStatus } from '../domain/User';
 
 /** Dạng JSON backend Nebula trả về (check LoginResponse / UserDto). */
 interface UserDto {
@@ -54,13 +54,19 @@ export class HttpAuthRepository implements AuthRepository {
     return toSession(await http<LoginResponse>('/auth/login', { method: 'POST', body: input }));
   }
 
-  async register(input: Omit<RegisterInput, 'confirmPassword'>): Promise<AuthSession> {
-    return toSession(
-      await http<LoginResponse>('/auth/register', {
-        method: 'POST',
-        body: { email: input.email, displayName: input.displayName, password: input.password, avatarUrl: input.avatarUrl },
-      }),
-    );
+  register(input: Omit<RegisterInput, 'confirmPassword'>): Promise<PendingRegistration> {
+    return http<PendingRegistration>('/auth/register', {
+      method: 'POST',
+      body: { email: input.email, displayName: input.displayName, password: input.password, avatarUrl: input.avatarUrl },
+    });
+  }
+
+  async verifyRegistration(ticket: string, code: string): Promise<AuthSession> {
+    return toSession(await http<LoginResponse>('/auth/register/verify', { method: 'POST', body: { ticket, code } }));
+  }
+
+  resendRegistrationCode(ticket: string): Promise<void> {
+    return http<void>('/auth/register/resend', { method: 'POST', body: { ticket } });
   }
 
   async loginWithGoogle(idToken: string): Promise<AuthSession> {

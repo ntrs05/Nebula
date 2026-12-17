@@ -22,6 +22,8 @@ public interface IConversationRepository
 
     Task<ConversationMember?> GetMemberAsync(Guid conversationId, Guid userId, CancellationToken ct);
     Task AddMemberAsync(ConversationMember member, CancellationToken ct);
+    // ghi mốc đã đọc ngay (tạo dòng nếu chưa có), an toàn khi nhiều yêu cầu đến cùng lúc
+    Task MarkReadAsync(Guid conversationId, Guid userId, DateTime now, CancellationToken ct);
 
     // thành viên kênh riêng tư
     Task<IReadOnlyList<Guid>> ListChannelMemberIdsAsync(Guid conversationId, CancellationToken ct);

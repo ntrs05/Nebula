@@ -40,6 +40,11 @@ internal sealed class EfConversationRepository(MessagingDbContext db) : IConvers
         => db.ConversationMembers.FirstOrDefaultAsync(m => m.ConversationId == conversationId && m.UserId == userId, ct);
     public async Task AddMemberAsync(ConversationMember member, CancellationToken ct) => await db.ConversationMembers.AddAsync(member, ct);
 
+    // một câu lệnh: "đọc rồi mới thêm" sẽ trùng khóa khi hai yêu cầu chạy song song
+    public Task MarkReadAsync(Guid conversationId, Guid userId, DateTime now, CancellationToken ct)
+        => db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO msg_conversation_members (ConversationId, UserId, JoinedAt, LastReadAt, IsArchived) VALUES ({conversationId}, {userId}, {now}, {now}, 0) ON DUPLICATE KEY UPDATE LastReadAt = {now}", ct);
+
     public async Task<IReadOnlyList<Guid>> ListChannelMemberIdsAsync(Guid conversationId, CancellationToken ct)
         => await db.ChannelMembers.AsNoTracking().Where(m => m.ConversationId == conversationId).Select(m => m.UserId).ToListAsync(ct);
     public async Task<IReadOnlyList<ChannelMember>> ListChannelMembersAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken ct)

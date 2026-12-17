@@ -1,6 +1,6 @@
 import type { AppEventBus } from '@/shared/event-bus';
 import { tokenStore } from '@/shared/http';
-import type { AuthSession, LoginInput, ProfileInput, RegisterInput, User, UserStatus } from '../domain/User';
+import type { AuthSession, LoginInput, PendingRegistration, ProfileInput, RegisterInput, User, UserStatus } from '../domain/User';
 import type { AuthRepository } from './ports';
 import { useAuthStore } from './authStore';
 
@@ -46,13 +46,23 @@ export class AuthService {
     this.applySession(session);
   }
 
-  async register(input: RegisterInput): Promise<void> {
-    const session = await this.repo.register({
+  /** Bước 1: xin mã OTP. */
+  register(input: RegisterInput): Promise<PendingRegistration> {
+    return this.repo.register({
       email: input.email.trim().toLowerCase(),
       displayName: input.displayName.trim(),
       password: input.password,
       avatarUrl: input.avatarUrl,
     });
+  }
+
+  resendRegistrationCode(ticket: string): Promise<void> {
+    return this.repo.resendRegistrationCode(ticket);
+  }
+
+  /** Bước 2: nhập đúng mã thì tạo tài khoản và đăng nhập. */
+  async verifyRegistration(ticket: string, code: string): Promise<void> {
+    const session = await this.repo.verifyRegistration(ticket, code.trim());
     this.applySession(session);
     this.bus.publish('ui.toast', { kind: 'success', message: `Chào mừng ${session.user.displayName} đến với Nebula!` });
   }

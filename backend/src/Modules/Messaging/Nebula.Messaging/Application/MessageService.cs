@@ -160,10 +160,7 @@ public sealed class MessageService(
         var a = await access.CheckAsync(conversationId, userId, ct);
         if (a is null) return Result.Failure(NotFound);
         if (!a.CanRead) return Result.Failure(NoAccess);
-        var state = await conversations.GetMemberAsync(conversationId, userId, ct);
-        if (state is null) { state = ConversationMember.Create(conversationId, userId); await conversations.AddMemberAsync(state, ct); }
-        state.MarkRead();
-        await uow.SaveChangesAsync(ct);
+        await conversations.MarkReadAsync(conversationId, userId, DateTime.UtcNow, ct);
         return Result.Success();
     }
 

@@ -8,7 +8,7 @@ public sealed record ForgotPasswordRequest(string Email);
 public sealed record ResetPasswordRequest(string Token, string NewPassword);
 
 public sealed class PasswordResetService(
-    IUserRepository users, IUserTokenRepository tokens, IPasswordHasher hasher, IPasswordResetMailer mailer,
+    IUserRepository users, IUserTokenRepository tokens, IPasswordHasher hasher, IIdentityMailer mailer,
     IIdentityUnitOfWork uow, IEventBus bus, Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
@@ -22,7 +22,7 @@ public sealed class PasswordResetService(
         var (token, raw) = UserToken.Issue(user.Id, TokenPurpose.PasswordReset, Lifetime);
         await tokens.AddAsync(token, ct);
         await uow.SaveChangesAsync(ct);
-        mailer.Send(user.Email, user.DisplayName, raw);
+        mailer.SendPasswordReset(user.Email, user.DisplayName, raw);
     }
 
     public async Task<Result> ResetAsync(ResetPasswordRequest req, CancellationToken ct)

@@ -38,6 +38,25 @@ internal sealed class EfUserRepository(IdentityDbContext db) : IUserRepository
     public async Task AddAsync(User user, CancellationToken ct) => await db.Users.AddAsync(user, ct);
 }
 
+internal sealed class EfRegistrationRepository(IdentityDbContext db) : IRegistrationRepository
+{
+    public Task<PendingRegistration?> GetByTicketAsync(string ticketHash, CancellationToken ct)
+        => db.PendingRegistrations.FirstOrDefaultAsync(p => p.TicketHash == ticketHash, ct);
+
+    public Task<PendingRegistration?> GetLatestByEmailAsync(string email, CancellationToken ct)
+        => db.PendingRegistrations.Where(p => p.Email == email).OrderByDescending(p => p.SentAt).FirstOrDefaultAsync(ct);
+
+    public async Task AddAsync(PendingRegistration pending, CancellationToken ct) => await db.PendingRegistrations.AddAsync(pending, ct);
+
+    public void Remove(PendingRegistration pending) => db.PendingRegistrations.Remove(pending);
+
+    public async Task RemoveExpiredAsync(string email, DateTime now, CancellationToken ct)
+        => db.PendingRegistrations.RemoveRange(await db.PendingRegistrations.Where(p => p.Email == email && p.ExpiresAt <= now).ToListAsync(ct));
+
+    public async Task RemoveAllAsync(string email, CancellationToken ct)
+        => db.PendingRegistrations.RemoveRange(await db.PendingRegistrations.Where(p => p.Email == email).ToListAsync(ct));
+}
+
 internal sealed class EfUserTokenRepository(IdentityDbContext db) : IUserTokenRepository
 {
     public Task<UserToken?> FindAsync(string tokenHash, TokenPurpose purpose, CancellationToken ct)

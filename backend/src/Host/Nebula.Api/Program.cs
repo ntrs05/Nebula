@@ -41,6 +41,8 @@ cfg["Smtp:Port"] = DotEnv.Get("SMTP_PORT");
 cfg["Smtp:User"] = DotEnv.Get("SMTP_USER");
 cfg["Smtp:Password"] = DotEnv.Get("SMTP_PASSWORD");
 cfg["Smtp:From"] = DotEnv.Get("SMTP_FROM");
+cfg["Smtp:Ssl"] = DotEnv.Get("SMTP_SSL");
+cfg["Register:EmailDomains"] = DotEnv.Get("REGISTER_EMAIL_DOMAINS");
 
 builder.Services.AddEventBus();
 // enum dạng chữ thay vì số

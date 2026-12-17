@@ -24,9 +24,29 @@ public interface IUserTokenRepository
     Task RevokeAllAsync(Guid userId, TokenPurpose purpose, CancellationToken ct, string? exceptHash = null);
 }
 
-public interface IPasswordResetMailer
+public interface IIdentityMailer
 {
-    void Send(string email, string displayName, string token);
+    // false = máy chủ không có cách nào gửi thư
+    bool IsAvailable { get; }
+    Task<bool> SendVerificationCodeAsync(string email, string displayName, string code, CancellationToken ct);
+    void SendPasswordReset(string email, string displayName, string token);
+}
+
+public interface IRegistrationRepository
+{
+    Task<PendingRegistration?> GetByTicketAsync(string ticketHash, CancellationToken ct);
+    Task<PendingRegistration?> GetLatestByEmailAsync(string email, CancellationToken ct);
+    Task AddAsync(PendingRegistration pending, CancellationToken ct);
+    void Remove(PendingRegistration pending);
+    // hai hàm dưới chỉ đánh dấu xóa, chưa SaveChanges
+    Task RemoveExpiredAsync(string email, DateTime now, CancellationToken ct);
+    Task RemoveAllAsync(string email, CancellationToken ct);
+}
+
+public interface IRegistrationPolicy
+{
+    bool IsAllowedEmail(string email);
+    string AllowedDomainsText { get; }
 }
 
 public sealed record GoogleIdentity(string Subject, string Email, string Name, string? Picture);

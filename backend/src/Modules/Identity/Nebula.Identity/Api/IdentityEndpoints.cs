@@ -16,8 +16,12 @@ internal sealed class IdentityEndpoints : IModuleEndpoints
     {
         app.MapPost("/api/auth/google", async (GoogleLoginRequest req, AuthService auth, CancellationToken ct)
             => (await auth.LoginWithGoogleAsync(req.IdToken, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
-        app.MapPost("/api/auth/register", async (RegisterRequest req, AuthService auth, CancellationToken ct)
-            => (await auth.RegisterAsync(req, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
+        app.MapPost("/api/auth/register", async (RegisterRequest req, RegistrationService s, CancellationToken ct)
+            => (await s.StartAsync(req, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
+        app.MapPost("/api/auth/register/verify", async (VerifyRegistrationRequest req, RegistrationService s, CancellationToken ct)
+            => (await s.VerifyAsync(req, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
+        app.MapPost("/api/auth/register/resend", async (ResendCodeRequest req, RegistrationService s, CancellationToken ct)
+            => (await s.ResendAsync(req.Ticket, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
         app.MapPost("/api/auth/login", async (LoginRequest req, AuthService auth, CancellationToken ct)
             => (await auth.LoginAsync(req, ct)).ToHttp()).AllowAnonymous().RequireRateLimiting(RateLimits.Auth);
         app.MapPost("/api/auth/refresh", async (RefreshRequest req, SessionService s, CancellationToken ct)

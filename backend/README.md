@@ -99,8 +99,11 @@ Xem DB bằng DBeaver: `localhost:3307`, user `nebula`, mật khẩu `MYSQL_PASS
 
 - Đăng nhập trả về access token (60 phút) và **refresh token** (14 ngày, dùng một lần, đổi mới mỗi lần làm mới). DB chỉ lưu mã băm ở `identity_tokens`.
 - **Admin hệ thống:** email trong `ADMIN_EMAILS` không đăng ký công khai được. Vào bằng Google, hoặc đặt `ADMIN_PASSWORD` để API tự tạo tài khoản admin khi khởi động.
-- Đăng nhập Google vào tài khoản mật khẩu **chưa xác minh email** sẽ xóa mật khẩu cũ và đăng xuất các phiên cũ (người dùng đặt lại được trong Cài đặt).
-- **Quên mật khẩu:** cấu hình `SMTP_*` và `APP_URL` trong `.env`. Chưa có SMTP thì ở môi trường Development liên kết được in ra log (`docker compose logs api`).
+- **Đăng ký bằng mật khẩu** có 2 bước: `POST /api/auth/register` gửi mã OTP 6 số (hết hạn 10 phút, sai tối đa 5 lần, gửi lại sau 60 giây) → `POST /api/auth/register/verify` (`{ticket, code}`) mới tạo tài khoản. `POST /api/auth/register/resend` (`{ticket}`) gửi mã mới.
+- Chỉ nhận địa chỉ `@gmail.com`; đổi bằng `REGISTER_EMAIL_DOMAINS` (`*` = mọi tên miền).
+- **Đăng nhập Google** mà tài khoản chưa có mật khẩu thì ứng dụng bắt đặt mật khẩu trước khi dùng.
+- Riêng tài khoản mật khẩu tạo **trước khi có OTP** (email chưa xác minh): đăng nhập Google lần đầu sẽ xóa mật khẩu cũ rồi yêu cầu đặt lại.
+- **Gửi email** (OTP, quên mật khẩu): cấu hình `SMTP_*` và `APP_URL` trong `.env`. Chưa có SMTP thì ở môi trường Development mã / liên kết được in ra log (`docker compose logs api`); Production thì không đăng ký được.
 - Tải file (`GET /api/files/{id}`) chỉ cho người tải lên hoặc người đọc được tin có đính kèm.
 - Giới hạn mỗi phút: đăng nhập / đăng ký / quên mật khẩu `RATE_LIMIT_AUTH` (30, theo IP), kết bạn bằng tên + ID `RATE_LIMIT_FRIEND_TAG` (10, theo người dùng).
 
@@ -126,7 +129,7 @@ Nút **Tiếp tục với Google** cần `VITE_GOOGLE_CLIENT_ID` trong `frontend
 
 | Server | Endpoint |
 |---|---|
-| Đăng nhập | `POST /api/auth/register` · `POST /api/auth/login` (email + mật khẩu, băm PBKDF2) · `POST /api/auth/google` (ID token của Google) |
+| Đăng nhập | `POST /api/auth/register` + `/register/verify` + `/register/resend` (OTP) · `POST /api/auth/login` (email + mật khẩu, băm PBKDF2) · `POST /api/auth/google` (ID token của Google) |
 | Hồ sơ của mình | `GET/PUT /api/users/me` (kèm `userCode` = **ID công khai 4 chữ số 0000–9999**, cấp tự động khi đăng ký / đăng nhập Google — tài khoản cũ thiếu ID được cấp bù khi đăng nhập hoặc mở app; `hasPassword`), `PUT /api/users/me/password` (`{currentPassword, newPassword}`; tài khoản Google chưa có mật khẩu thì bỏ trống `currentPassword` để đặt lần đầu), `PUT /api/users/me/status`, `PUT /api/users/me/settings` |
 | Người khác | `GET /api/users/{id}`, `GET /api/users/search?q=` |
 | **Server** | `POST /api/servers` (`joinPolicy`: `InviteOnly` / `RequestToJoin` / `Open`), `GET /api/servers` (server của tôi, kèm `inviteCode`), `GET /api/servers/joinable` (trang Khám phá), `GET/PUT/DELETE /api/servers/{id}`, `POST /api/servers/{id}/leave` |

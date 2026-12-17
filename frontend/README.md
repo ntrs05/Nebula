@@ -159,7 +159,9 @@ npm run dev                 # http://localhost:5173
 Vite dev server **chuyển tiếp** `/api` (REST) và `/hubs` (WebSocket SignalR) sang
 `VITE_BACKEND_URL` (mặc định `http://localhost:5000`), nên trình duyệt chỉ nói chuyện với `:5173` — không cần CORS.
 
-**Đăng nhập:** form email + mật khẩu (`/api/auth/login`, `/api/auth/register`) và nút **Tiếp tục với Google**
+**Đăng ký** nhập Gmail rồi xác minh bằng mã OTP; đăng nhập Google lần đầu thì đặt thêm mật khẩu (`/set-password`).
+
+**Đăng nhập:** form email + mật khẩu (`/api/auth/login`) và nút **Tiếp tục với Google**
 (`/api/auth/google`, backend tự xác minh ID token). Nút Google chỉ hiện khi có `VITE_GOOGLE_CLIENT_ID`; client ID phải
 trùng `GOOGLE_CLIENT_ID` của backend và `http://localhost:5173` phải nằm trong *Authorized JavaScript origins* ở Google Cloud.
 

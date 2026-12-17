@@ -32,6 +32,13 @@ export interface RegisterInput {
   avatarUrl: string;
 }
 
+/** Đăng ký đang chờ nhập mã OTP đã gửi tới email. */
+export interface PendingRegistration {
+  ticket: string;
+  email: string;
+  resendAfterSeconds: number;
+}
+
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

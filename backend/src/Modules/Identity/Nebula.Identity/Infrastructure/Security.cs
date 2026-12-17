@@ -73,3 +73,15 @@ internal sealed class ConfigAdminPolicy(IConfiguration cfg) : IAdminPolicy
     public bool IsAdminEmail(string email) => _admins.Contains(email, StringComparer.OrdinalIgnoreCase);
     public IReadOnlyList<string> Emails => _admins.Select(a => a.ToLowerInvariant()).ToList();
 }
+
+// REGISTER_EMAIL_DOMAINS: tên miền được đăng ký bằng mật khẩu, cách nhau bằng dấu phẩy; "*" = mọi tên miền
+internal sealed class ConfigRegistrationPolicy(IConfiguration cfg) : IRegistrationPolicy
+{
+    private readonly string[] _domains = (string.IsNullOrWhiteSpace(cfg["Register:EmailDomains"]) ? "gmail.com" : cfg["Register:EmailDomains"]!)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    public bool IsAllowedEmail(string email)
+        => _domains.Contains("*") || _domains.Any(d => email.EndsWith("@" + d, StringComparison.OrdinalIgnoreCase));
+
+    public string AllowedDomainsText => string.Join(" hoặc ", _domains.Select(d => "@" + d));
+}

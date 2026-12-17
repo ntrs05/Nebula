@@ -2,6 +2,7 @@
  * Kiểm thử TÍCH HỢP: chạy đúng code hạ tầng HTTP + SignalR của frontend với backend Nebula thật.
  * Mặc định bị bỏ qua (cần backend + MySQL đang chạy). Cách chạy:
  *
+ * Đăng ký cần mã OTP: đặt VITE_NEBULA_API_LOG = file log của API và chạy API với REGISTER_EMAIL_DOMAINS=*.
  *   VITE_NEBULA_TEST_URL=http://localhost:5000 VITE_API_BASE_URL=http://localhost:5000/api VITE_API_MODE=http npx vitest run src/integration
  *
  * (PowerShell:  $env:VITE_NEBULA_TEST_URL="http://localhost:5000"; $env:VITE_API_BASE_URL="http://localhost:5000/api"; $env:VITE_API_MODE="http"; npx vitest run src/integration)
@@ -9,6 +10,29 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const BASE = import.meta.env.VITE_NEBULA_TEST_URL;
+
+// Chưa cấu hình SMTP thì API (Development) in mã OTP ra log: đọc mã từ file log đó.
+const API_LOG = import.meta.env.VITE_NEBULA_API_LOG;
+
+async function otpFor(email: string): Promise<string> {
+  // @ts-expect-error môi trường test chạy trên Node, project không cài @types/node
+  const { readFileSync } = await import('node:fs');
+  const pattern = new RegExp(`${email.toLowerCase().replace(/[.+]/g, '\\$&')}: (\\d{6})`, 'g');
+  for (let i = 0; i < 40; i++) {
+    const found = [...String(readFileSync(API_LOG, 'utf8')).matchAll(pattern)].pop();
+    if (found) return found[1]!;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`Không thấy mã OTP của ${email} trong VITE_NEBULA_API_LOG`);
+}
+
+async function registerVerified(
+  auth: import('@/modules/auth/infrastructure/HttpAuthRepository').HttpAuthRepository,
+  input: { email: string; displayName: string; password: string; avatarUrl: string },
+) {
+  const pending = await auth.register(input);
+  return auth.verifyRegistration(pending.ticket, await otpFor(pending.email));
+}
 
 // tokenStore dùng localStorage (trình duyệt) → giả lập tối thiểu trong Node. Mỗi "người dùng" đổi token trước khi gọi.
 const store = new Map<string, string>();
@@ -53,7 +77,7 @@ interface Collected {
   payload: any;
 }
 
-describe.skipIf(!BASE)('frontend ⇄ backend Nebula', () => {
+describe.skipIf(!BASE || !API_LOG)('frontend ⇄ backend Nebula', () => {
   // Import trễ để biến môi trường VITE_* và localStorage đã sẵn sàng.
   let mods: Awaited<ReturnType<typeof load>>;
 
@@ -99,8 +123,8 @@ describe.skipIf(!BASE)('frontend ⇄ backend Nebula', () => {
     const voice = new mods.voice.HttpVoicePresenceRepository();
 
     // ---- đăng ký 2 người ----
-    const a = await auth.register({ email: `a${tag}@t.vn`, displayName: 'An Nguyễn', password: '123456', avatarUrl: '/avatars/av-01.svg' });
-    const b = await auth.register({ email: `b${tag}@t.vn`, displayName: 'Bình Trần', password: '123456', avatarUrl: '' });
+    const a = await registerVerified(auth, { email: `a${tag}@t.vn`, displayName: 'An Nguyễn', password: '123456', avatarUrl: '/avatars/av-01.svg' });
+    const b = await registerVerified(auth, { email: `b${tag}@t.vn`, displayName: 'Bình Trần', password: '123456', avatarUrl: '' });
     expect(a.user.username).toBe(`a${tag}`);
     expect(b.user.avatarUrl).toMatch(/^\/avatars\//); // dự phòng khi chưa có ảnh
     as(a.token);
@@ -236,8 +260,8 @@ describe.skipIf(!BASE)('frontend ⇄ backend Nebula', () => {
     const friends = new mods.friends.HttpFriendRepository();
     const msgs = new mods.chat.HttpMessageRepository();
 
-    const a = await auth.register({ email: `fa${tag}@t.vn`, displayName: `Lan ${tag}`, password: '123456', avatarUrl: '' });
-    const b = await auth.register({ email: `fb${tag}@t.vn`, displayName: `Minh ${tag}`, password: '123456', avatarUrl: '' });
+    const a = await registerVerified(auth, { email: `fa${tag}@t.vn`, displayName: `Lan ${tag}`, password: '123456', avatarUrl: '' });
+    const b = await registerVerified(auth, { email: `fb${tag}@t.vn`, displayName: `Minh ${tag}`, password: '123456', avatarUrl: '' });
 
     const hubUrl = `${BASE}/hubs/chat`;
     const eventsA: Collected[] = [];
@@ -329,8 +353,8 @@ describe.skipIf(!BASE)('frontend ⇄ backend Nebula', () => {
     const direct = new mods.direct.HttpDirectRepository();
     const msgs = new mods.chat.HttpMessageRepository();
 
-    const a = await auth.register({ email: `da${tag}@t.vn`, displayName: `Hà ${tag}`, password: '123456', avatarUrl: '' });
-    const b = await auth.register({ email: `db${tag}@t.vn`, displayName: `Khôi ${tag}`, password: '123456', avatarUrl: '' });
+    const a = await registerVerified(auth, { email: `da${tag}@t.vn`, displayName: `Hà ${tag}`, password: '123456', avatarUrl: '' });
+    const b = await registerVerified(auth, { email: `db${tag}@t.vn`, displayName: `Khôi ${tag}`, password: '123456', avatarUrl: '' });
 
     const hubUrl = `${BASE}/hubs/chat`;
     const eventsB: Collected[] = [];
@@ -417,8 +441,8 @@ describe.skipIf(!BASE)('frontend ⇄ backend Nebula', () => {
     const msgs = new mods.chat.HttpMessageRepository();
     const notifs = new mods.notifs.HttpNotificationRepository();
 
-    const a = await auth.register({ email: `ma${tag}@t.vn`, displayName: `Lam ${tag}`, password: '123456', avatarUrl: '' });
-    const b = await auth.register({ email: `mb${tag}@t.vn`, displayName: `Mai ${tag}`, password: '123456', avatarUrl: '' });
+    const a = await registerVerified(auth, { email: `ma${tag}@t.vn`, displayName: `Lam ${tag}`, password: '123456', avatarUrl: '' });
+    const b = await registerVerified(auth, { email: `mb${tag}@t.vn`, displayName: `Mai ${tag}`, password: '123456', avatarUrl: '' });
 
     const hubUrl = `${BASE}/hubs/chat`;
     const eventsA: Collected[] = [];
@@ -533,9 +557,9 @@ describe.skipIf(!BASE)('frontend ⇄ backend Nebula', () => {
     const friends = new mods.friends.HttpFriendRepository();
 
     const shared = `Trùng Tên ${tag}`;
-    const x = await auth.register({ email: `x1${tag}@t.vn`, displayName: shared, password: '123456', avatarUrl: '' });
-    const y = await auth.register({ email: `x2${tag}@t.vn`, displayName: shared.toUpperCase(), password: '123456', avatarUrl: '' }); // khác hoa/thường vẫn là "cùng tên"
-    const z = await auth.register({ email: `x3${tag}@t.vn`, displayName: `Người Thứ Ba ${tag}`, password: '123456', avatarUrl: '' });
+    const x = await registerVerified(auth, { email: `x1${tag}@t.vn`, displayName: shared, password: '123456', avatarUrl: '' });
+    const y = await registerVerified(auth, { email: `x2${tag}@t.vn`, displayName: shared.toUpperCase(), password: '123456', avatarUrl: '' }); // khác hoa/thường vẫn là "cùng tên"
+    const z = await registerVerified(auth, { email: `x3${tag}@t.vn`, displayName: `Người Thứ Ba ${tag}`, password: '123456', avatarUrl: '' });
     for (const u of [x, y, z]) expect(u.user.userCode).toMatch(/^\d{4}$/);
     expect(x.user.userCode).not.toBe(y.user.userCode); // cùng tên → bắt buộc khác ID
 

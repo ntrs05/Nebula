@@ -18,7 +18,10 @@ public static class IdentityModule
 
         services.AddScoped<IUserRepository, EfUserRepository>();
         services.AddScoped<IUserTokenRepository, EfUserTokenRepository>();
-        services.AddSingleton<IPasswordResetMailer, SmtpPasswordResetMailer>();
+        services.AddSingleton<IIdentityMailer, SmtpIdentityMailer>();
+        services.AddSingleton<IRegistrationPolicy, ConfigRegistrationPolicy>();
+        services.AddScoped<IRegistrationRepository, EfRegistrationRepository>();
+        services.AddScoped<RegistrationService>();
         services.AddScoped<SessionService>();
         services.AddScoped<PasswordResetService>();
         services.AddScoped<AdminSeeder>();

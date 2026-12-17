@@ -16,7 +16,6 @@ public sealed record UserDto(
         u.Username, u.HasPassword, u.UserCode, u.PreferredStatus.ToString());
 }
 
-public sealed record RegisterRequest(string Email, string DisplayName, string Password, string? AvatarUrl);
 public sealed record LoginRequest(string Email, string Password);
 
 public sealed record PublicUserDto(Guid Id, string DisplayName, string? AvatarUrl, string? CoverUrl, string? Bio, string Status, DateTime? LastSeenAt, string Username = "")
@@ -29,28 +28,6 @@ public sealed class AuthService(
     IPasswordHasher hasher, UserTagService tags, IIdentityUnitOfWork uow, IEventBus bus,
     Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
 {
-    private static readonly System.Text.RegularExpressions.Regex EmailRe = new(@"^[^\s@]+@[^\s@]+\.[^\s@]+$");
-
-    public async Task<Result<LoginResponse>> RegisterAsync(RegisterRequest req, CancellationToken ct)
-    {
-        var email = (req.Email ?? "").Trim().ToLowerInvariant();
-        var name = (req.DisplayName ?? "").Trim();
-        if (!EmailRe.IsMatch(email) || email.Length > 255) return new Error("Auth.InvalidEmail", "Email không hợp lệ.");
-        if (name.Length is < 2 or > 50) return new Error("Auth.InvalidName", "Tên hiển thị dài 2–50 ký tự.");
-        if ((req.Password ?? "").Length is < 6 or > 100) return new Error("Auth.WeakPassword", "Mật khẩu dài 6–100 ký tự.");
-        // đăng ký bằng mật khẩu không xác minh email, nên không bao giờ cấp quyền admin ở đây
-        if (admins.IsAdminEmail(email))
-            return Error.Forbidden("Auth.ReservedEmail", "Email này dành cho quản trị viên. Hãy đăng nhập bằng Google.");
-        if (await users.GetByEmailAsync(email, ct) is not null) return Error.Conflict("Auth.EmailTaken", "Email này đã được đăng ký.");
-
-        var user = User.RegisterWithPassword(email, name, req.AvatarUrl, hasher.Hash(req.Password!), SystemRole.Member);
-        await tags.AssignAsync(user, ct);
-        await users.AddAsync(user, ct);
-        await uow.SaveChangesAsync(ct);
-        await bus.PublishAsync(new UserRegistered(user.Id, user.Email, user.DisplayName), ct);
-        return Result.Success(await sessions.IssueAsync(user, ct));
-    }
-
     public async Task<Result<LoginResponse>> LoginAsync(LoginRequest req, CancellationToken ct)
     {
         var invalid = Error.Forbidden("Auth.InvalidCredentials", "Email hoặc mật khẩu không đúng.");
