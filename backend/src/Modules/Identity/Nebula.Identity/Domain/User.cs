@@ -21,6 +21,12 @@ public sealed class User : Entity
     public string? Phone { get; private set; }
     public SystemRole SystemRole { get; private set; } = SystemRole.Member;
     public UserStatus Status { get; private set; } = UserStatus.Offline;
+    // trạng thái người dùng tự chọn, dùng lại khi kết nối lại
+    public UserStatus PreferredStatus { get; private set; } = UserStatus.Online;
+    // true = đã chứng minh sở hữu email (Google hoặc link đặt lại mật khẩu)
+    public bool EmailVerified { get; private set; }
+    // tăng lên thì mọi access token cũ hết hiệu lực
+    public int SessionStamp { get; private set; }
     public DateTime? LastSeenAt { get; private set; }
 
     public bool IsLocked { get; private set; }
@@ -51,6 +57,7 @@ public sealed class User : Entity
     {
         var user = Register(email, "", displayName, avatarUrl, role);
         user.GoogleSubject = $"local:{user.Id}";
+        user.EmailVerified = false;
         user.PasswordHash = passwordHash;
         return user;
     }
@@ -69,7 +76,8 @@ public sealed class User : Entity
             GoogleSubject = googleSubject,
             DisplayName = string.IsNullOrWhiteSpace(displayName) ? email.Split('@')[0] : displayName.Trim(),
             AvatarUrl = avatarUrl,
-            SystemRole = role
+            SystemRole = role,
+            EmailVerified = true
         };
         user.Settings = UserSettings.CreateDefault(user.Id);
         return user;
@@ -90,13 +98,44 @@ public sealed class User : Entity
         return Result.Success();
     }
 
+    // người dùng tự chọn trạng thái
     public Result SetStatus(UserStatus status)
     {
         if (IsLocked) return Result.Failure(Error.Forbidden("User.Locked", "Tài khoản đã bị khóa."));
+        if (status != UserStatus.Offline) PreferredStatus = status;
         Status = status;
         if (status == UserStatus.Offline) LastSeenAt = DateTime.UtcNow;
         return Result.Success();
     }
+
+    public void Connect()
+    {
+        if (!IsLocked) Status = PreferredStatus;
+    }
+
+    public void Disconnect()
+    {
+        Status = UserStatus.Offline;
+        LastSeenAt = DateTime.UtcNow;
+    }
+
+    // Google xác nhận email này. Trả true nếu mật khẩu cũ (do người chưa xác minh đặt) bị xóa.
+    public bool LinkGoogle(string subject)
+    {
+        var local = GoogleSubject.StartsWith("local:", StringComparison.Ordinal);
+        var takeover = local && !EmailVerified;
+        if (takeover)
+        {
+            PasswordHash = null;
+            RevokeSessions();
+        }
+        if (local) GoogleSubject = subject;
+        EmailVerified = true;
+        return takeover;
+    }
+
+    public void ConfirmEmail() => EmailVerified = true;
+    public void RevokeSessions() => SessionStamp++;
 
     public void PromoteToAdmin() => SystemRole = SystemRole.Admin;
 

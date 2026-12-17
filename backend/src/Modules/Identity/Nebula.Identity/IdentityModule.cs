@@ -17,6 +17,11 @@ public static class IdentityModule
         services.AddMemoryCache();
 
         services.AddScoped<IUserRepository, EfUserRepository>();
+        services.AddScoped<IUserTokenRepository, EfUserTokenRepository>();
+        services.AddSingleton<IPasswordResetMailer, SmtpPasswordResetMailer>();
+        services.AddScoped<SessionService>();
+        services.AddScoped<PasswordResetService>();
+        services.AddScoped<AdminSeeder>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
@@ -36,4 +41,10 @@ public static class IdentityModule
     public static IModuleEndpoints Endpoints() => new IdentityEndpoints();
 
     public static Task MigrateIdentityAsync(this IServiceProvider sp) => sp.MigrateAsync<IdentityDbContext>();
+
+    public static async Task SeedAdminsAsync(this IServiceProvider sp, string? password)
+    {
+        using var scope = sp.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AdminSeeder>().SeedAsync(password, CancellationToken.None);
+    }
 }

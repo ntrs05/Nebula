@@ -42,6 +42,7 @@ public static class MessagingModule
         services.AddEventHandler<MemberAddedToServer, ServerMembershipRealtimeHandler>();
         services.AddEventHandler<MemberRemovedFromServer, ServerMembershipRealtimeHandler>();
         services.AddEventHandler<UserLocked, UserLockedHandler>();
+        services.AddEventHandler<SessionsRevoked, UserLockedHandler>();
         services.AddEventHandler<ChannelCreated, ChannelCreatedRealtimeHandler>();
         services.AddEventHandler<ChannelRemoved, ChannelRemovedRealtimeHandler>();
         services.AddEventHandler<MemberRoleChanged, OwnerPrivateChannelsHandler>();

@@ -1,6 +1,6 @@
 import { config } from '@/shared/config';
 import { fallbackAvatar } from '@/shared/assets';
-import { ApiError, http, tokenStore, uploadWithProgress } from '@/shared/http';
+import { ApiError, authFetch, http, uploadWithProgress } from '@/shared/http';
 import { wire } from '@/shared/realtime';
 import type { FileStorage, MessageRepository } from '../application/ports';
 import type { Attachment, Message, MessagePage } from '../domain/models';
@@ -135,10 +135,7 @@ export class HttpFileStorage implements FileStorage {
    */
   async resolveUrl(attachment: Attachment): Promise<string> {
     if (attachment.url) return attachment.url;
-    const token = tokenStore.get();
-    const res = await fetch(`${config.apiBaseUrl}/files/${attachment.id}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const res = await authFetch(`${config.apiBaseUrl}/files/${attachment.id}`);
     if (!res.ok) throw new ApiError('Không tải được tệp', res.status);
     return URL.createObjectURL(await res.blob());
   }

@@ -11,6 +11,7 @@ export interface User extends UserProfile {
 
 export interface AuthSession {
   token: string;
+  refreshToken?: string;
   user: User;
 }
 

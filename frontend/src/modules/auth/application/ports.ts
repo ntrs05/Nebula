@@ -6,6 +6,8 @@ export interface AuthRepository {
   loginWithGoogle(idToken: string): Promise<AuthSession>;
   me(): Promise<User>;
   logout(): Promise<void>;
+  forgotPassword(email: string): Promise<void>;
+  resetPassword(token: string, newPassword: string): Promise<void>;
   updateProfile(input: ProfileInput): Promise<User>;
   changePassword(input: { currentPassword: string; newPassword: string }): Promise<void>;
   uploadAvatar(file: File): Promise<string>;

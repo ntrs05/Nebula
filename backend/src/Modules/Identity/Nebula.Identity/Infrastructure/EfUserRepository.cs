@@ -37,3 +37,17 @@ internal sealed class EfUserRepository(IdentityDbContext db) : IUserRepository
 
     public async Task AddAsync(User user, CancellationToken ct) => await db.Users.AddAsync(user, ct);
 }
+
+internal sealed class EfUserTokenRepository(IdentityDbContext db) : IUserTokenRepository
+{
+    public Task<UserToken?> FindAsync(string tokenHash, TokenPurpose purpose, CancellationToken ct)
+        => db.Tokens.FirstOrDefaultAsync(t => t.TokenHash == tokenHash && t.Purpose == purpose, ct);
+
+    public async Task AddAsync(UserToken token, CancellationToken ct) => await db.Tokens.AddAsync(token, ct);
+
+    public async Task RevokeAllAsync(Guid userId, TokenPurpose purpose, CancellationToken ct, string? exceptHash = null)
+    {
+        var live = await db.Tokens.Where(t => t.UserId == userId && t.Purpose == purpose && t.UsedAt == null && t.TokenHash != exceptHash).ToListAsync(ct);
+        live.ForEach(t => t.MarkUsed());
+    }
+}

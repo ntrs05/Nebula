@@ -11,6 +11,7 @@ export type { User } from './domain/User';
 export { formatUserCode, parseUserCode } from './domain/User';
 export { LoginPage } from './presentation/LoginPage';
 export { RegisterPage } from './presentation/RegisterPage';
+export { ForgotPasswordPage, ResetPasswordPage } from './presentation/PasswordResetPages';
 export { UserPanel } from './presentation/UserPanel';
 export { SettingsPage } from './presentation/SettingsPage';
 export type { ExtraSettingsTab } from './presentation/SettingsPage';

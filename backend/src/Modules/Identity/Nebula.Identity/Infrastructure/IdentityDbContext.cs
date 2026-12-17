@@ -8,6 +8,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<UserSettings> UserSettings => Set<UserSettings>();
+    public DbSet<UserToken> Tokens => Set<UserToken>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -30,11 +31,21 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
             e.Property(x => x.LockedReason).HasMaxLength(500);
             e.Property(x => x.SystemRole).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.PreferredStatus).HasConversion<string>().HasMaxLength(20);
             e.Ignore(x => x.IsAdmin);
             e.Ignore(x => x.HasPassword);
             e.Ignore(x => x.Username);
 
             e.HasOne(x => x.Settings).WithOne().HasForeignKey<UserSettings>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<UserToken>(e =>
+        {
+            e.ToTable("identity_tokens");
+            e.Property(x => x.Purpose).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.Purpose });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<UserSettings>(e =>
         {

@@ -38,6 +38,14 @@ public sealed class MessagingApi(ConversationAccess access, IMessageRepository m
         return true;
     }
 
+    public async Task<bool> CanAccessFileAsync(Guid userId, Guid fileId, CancellationToken ct = default)
+    {
+        foreach (var conversationId in await messages.ListConversationIdsWithFileAsync(fileId, ct))
+            if (await access.CheckAsync(conversationId, userId, ct) is { CanRead: true })
+                return true;
+        return false;
+    }
+
     private static bool IsBotCommand(string content)
         => content.AsSpan().TrimStart().StartsWith("@nebula", StringComparison.OrdinalIgnoreCase);
 }

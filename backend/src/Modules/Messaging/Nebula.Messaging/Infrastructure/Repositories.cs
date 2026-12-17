@@ -99,6 +99,10 @@ internal sealed class EfMessageRepository(MessagingDbContext db) : IMessageRepos
 
     public async Task AddAsync(Message message, CancellationToken ct) => await db.Messages.AddAsync(message, ct);
 
+    public async Task<IReadOnlyList<Guid>> ListConversationIdsWithFileAsync(Guid fileId, CancellationToken ct)
+        => await db.Messages.AsNoTracking().Where(m => m.DeletedAt == null && m.Attachments.Any(a => a.FileId == fileId))
+            .Select(m => m.ConversationId).Distinct().ToListAsync(ct);
+
     public async Task<IReadOnlyList<PinnedMessage>> ListPinsAsync(Guid conversationId, CancellationToken ct)
         => await db.PinnedMessages.AsNoTracking().Where(p => p.ConversationId == conversationId).ToListAsync(ct);
     public Task<PinnedMessage?> GetPinAsync(Guid conversationId, Guid messageId, CancellationToken ct)

@@ -1,4 +1,5 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from '@microsoft/signalr';
+import { freshAccessToken } from '../http';
 import type { RealtimeEnvelope, RealtimeState, RealtimeTransport } from './RealtimeTransport';
 import { wire } from './wire';
 
@@ -23,7 +24,8 @@ export class SignalRTransport implements RealtimeTransport {
     this.emitState('connecting');
 
     const connection = new HubConnectionBuilder()
-      .withUrl(this.hubUrl, { accessTokenFactory: () => token })
+      // lấy token mới nhất mỗi lần (kể cả khi tự kết nối lại sau nhiều giờ)
+      .withUrl(this.hubUrl, { accessTokenFactory: async () => (await freshAccessToken()) ?? token })
       .withAutomaticReconnect([0, 2000, 5000, 10000, 20000])
       .configureLogging(LogLevel.Warning)
       .build();

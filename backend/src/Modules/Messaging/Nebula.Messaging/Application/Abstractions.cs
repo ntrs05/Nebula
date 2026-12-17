@@ -43,6 +43,8 @@ public interface IMessageRepository
     Task<Message?> GetAsync(Guid messageId, CancellationToken ct);
     Task<IReadOnlyList<Message>> ListAsync(Guid conversationId, DateTime? before, DateTime? after, int take, CancellationToken ct);
     Task<IReadOnlyList<Message>> SearchAsync(SearchQuery query, CancellationToken ct);
+    // các hội thoại còn tin (chưa xóa) đính kèm file này
+    Task<IReadOnlyList<Guid>> ListConversationIdsWithFileAsync(Guid fileId, CancellationToken ct);
     Task AddAsync(Message message, CancellationToken ct);
 
     Task<IReadOnlyList<PinnedMessage>> ListPinsAsync(Guid conversationId, CancellationToken ct);

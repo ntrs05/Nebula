@@ -32,9 +32,11 @@ export class AuthService {
     }
     try {
       const user = await this.repo.me();
-      this.applySession({ token, user });
+      // token có thể vừa được làm mới trong lúc gọi me()
+      this.applySession({ token: tokenStore.get() ?? token, user });
     } catch {
       tokenStore.set(null);
+      tokenStore.setRefresh(null);
       useAuthStore.setState({ status: 'anonymous', user: null, token: null });
     }
   }
@@ -78,6 +80,14 @@ export class AuthService {
     if (user && !user.hasPassword) useAuthStore.setState({ user: { ...user, hasPassword: true } });
   }
 
+  forgotPassword(email: string): Promise<void> {
+    return this.repo.forgotPassword(email.trim().toLowerCase());
+  }
+
+  resetPassword(token: string, newPassword: string): Promise<void> {
+    return this.repo.resetPassword(token, newPassword);
+  }
+
   uploadAvatar(file: File): Promise<string> {
     return this.repo.uploadAvatar(file);
   }
@@ -89,6 +99,7 @@ export class AuthService {
       await this.repo.logout();
     } finally {
       tokenStore.set(null);
+      tokenStore.setRefresh(null);
       useAuthStore.setState({ status: 'anonymous', user: null, token: null });
       this.bus.publish('auth.loggedOut', {});
     }
@@ -96,6 +107,7 @@ export class AuthService {
 
   private applySession(session: AuthSession) {
     tokenStore.set(session.token);
+    if (session.refreshToken) tokenStore.setRefresh(session.refreshToken);
     useAuthStore.setState({ status: 'authenticated', user: session.user, token: session.token });
     this.bus.publish('auth.loggedIn', { user: session.user, token: session.token });
   }

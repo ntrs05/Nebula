@@ -4,7 +4,7 @@ using Nebula.Shared.Kernel;
 
 namespace Nebula.Identity.Application;
 
-public sealed record LoginResponse(string AccessToken, UserDto User);
+public sealed record LoginResponse(string AccessToken, UserDto User, string RefreshToken);
 
 public sealed record UserDto(
     Guid Id, string Email, string DisplayName, string? AvatarUrl, string? CoverUrl, string? Bio, string? Phone,
@@ -25,8 +25,9 @@ public sealed record PublicUserDto(Guid Id, string DisplayName, string? AvatarUr
 }
 
 public sealed class AuthService(
-    IGoogleTokenValidator google, IAdminPolicy admins, IUserRepository users, ITokenService tokens, IPasswordHasher hasher,
-    UserTagService tags, IIdentityUnitOfWork uow, IEventBus bus)
+    IGoogleTokenValidator google, IAdminPolicy admins, IUserRepository users, IUserTokenRepository userTokens, SessionService sessions,
+    IPasswordHasher hasher, UserTagService tags, IIdentityUnitOfWork uow, IEventBus bus,
+    Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
 {
     private static readonly System.Text.RegularExpressions.Regex EmailRe = new(@"^[^\s@]+@[^\s@]+\.[^\s@]+$");
 
@@ -37,15 +38,17 @@ public sealed class AuthService(
         if (!EmailRe.IsMatch(email) || email.Length > 255) return new Error("Auth.InvalidEmail", "Email không hợp lệ.");
         if (name.Length is < 2 or > 50) return new Error("Auth.InvalidName", "Tên hiển thị dài 2–50 ký tự.");
         if ((req.Password ?? "").Length is < 6 or > 100) return new Error("Auth.WeakPassword", "Mật khẩu dài 6–100 ký tự.");
+        // đăng ký bằng mật khẩu không xác minh email, nên không bao giờ cấp quyền admin ở đây
+        if (admins.IsAdminEmail(email))
+            return Error.Forbidden("Auth.ReservedEmail", "Email này dành cho quản trị viên. Hãy đăng nhập bằng Google.");
         if (await users.GetByEmailAsync(email, ct) is not null) return Error.Conflict("Auth.EmailTaken", "Email này đã được đăng ký.");
 
-        var role = admins.IsAdminEmail(email) ? SystemRole.Admin : SystemRole.Member;
-        var user = User.RegisterWithPassword(email, name, req.AvatarUrl, hasher.Hash(req.Password!), role);
+        var user = User.RegisterWithPassword(email, name, req.AvatarUrl, hasher.Hash(req.Password!), SystemRole.Member);
         await tags.AssignAsync(user, ct);
         await users.AddAsync(user, ct);
         await uow.SaveChangesAsync(ct);
         await bus.PublishAsync(new UserRegistered(user.Id, user.Email, user.DisplayName), ct);
-        return Result.Success(new LoginResponse(tokens.CreateAccessToken(user), UserDto.From(user)));
+        return Result.Success(await sessions.IssueAsync(user, ct));
     }
 
     public async Task<Result<LoginResponse>> LoginAsync(LoginRequest req, CancellationToken ct)
@@ -56,12 +59,7 @@ public sealed class AuthService(
         if (user.IsLocked) return Error.Forbidden("Auth.Locked", $"Tài khoản đã bị khóa: {user.LockedReason}");
 
         if (await tags.EnsureAsync(user, ct)) await uow.SaveChangesAsync(ct);   // cấp ID cho tk cũ
-        if (admins.IsAdminEmail(user.Email) && !user.IsAdmin)
-        {
-            user.PromoteToAdmin();
-            await uow.SaveChangesAsync(ct);
-        }
-        return Result.Success(new LoginResponse(tokens.CreateAccessToken(user), UserDto.From(user)));
+        return Result.Success(await sessions.IssueAsync(user, ct));
     }
 
     public async Task<Result<LoginResponse>> LoginWithGoogleAsync(string idToken, CancellationToken ct)
@@ -80,17 +78,24 @@ public sealed class AuthService(
             await uow.SaveChangesAsync(ct);
             await bus.PublishAsync(new UserRegistered(user.Id, user.Email, user.DisplayName), ct);
         }
-        else if (isAdmin && !user.IsAdmin)
+        else
         {
+            var takeover = user.LinkGoogle(identity.Subject);
+            if (takeover) await userTokens.RevokeAllAsync(user.Id, TokenPurpose.Refresh, ct);
             // email thêm vào ADMIN_EMAILS sau khi đăng ký thì lần login sau lên admin
-            user.PromoteToAdmin();
+            if (isAdmin && !user.IsAdmin) user.PromoteToAdmin();
             await uow.SaveChangesAsync(ct);
+            if (takeover)
+            {
+                cache.Remove($"user:{user.Id}");
+                await bus.PublishAsync(new SessionsRevoked(user.Id), ct);
+            }
         }
 
         if (user.IsLocked)
             return Error.Forbidden("Auth.Locked", $"Tài khoản đã bị khóa: {user.LockedReason}");
 
         if (await tags.EnsureAsync(user, ct)) await uow.SaveChangesAsync(ct);   // cấp ID cho tk cũ
-        return Result.Success(new LoginResponse(tokens.CreateAccessToken(user), UserDto.From(user)));
+        return Result.Success(await sessions.IssueAsync(user, ct));
     }
 }

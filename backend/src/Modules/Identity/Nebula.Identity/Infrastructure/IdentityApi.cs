@@ -40,8 +40,11 @@ internal sealed class IdentityApi(IUserRepository users, IMemoryCache cache) : I
     }
 
     private static UserSummary ToSummary(Domain.User u)
-        => new(u.Id, u.DisplayName, u.AvatarUrl, u.IsLocked, u.IsAdmin, u.Settings.TypingIndicatorEnabled, u.Username, u.Status.ToString(), u.UserCode);
+        => new(u.Id, u.DisplayName, u.AvatarUrl, u.IsLocked, u.IsAdmin, u.Settings.TypingIndicatorEnabled, u.Username, u.Status.ToString(), u.UserCode, u.SessionStamp);
 
     public async Task<bool> IsActiveAsync(Guid userId, CancellationToken ct = default)
         => await GetUserAsync(userId, ct) is { IsLocked: false };
+
+    public async Task<bool> IsSessionValidAsync(Guid userId, int sessionStamp, CancellationToken ct = default)
+        => await GetUserAsync(userId, ct) is { IsLocked: false } user && user.SessionStamp == sessionStamp;
 }

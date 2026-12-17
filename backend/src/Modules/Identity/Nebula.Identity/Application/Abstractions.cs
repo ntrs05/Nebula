@@ -16,6 +16,19 @@ public interface IUserRepository
     Task AddAsync(User user, CancellationToken ct);
 }
 
+public interface IUserTokenRepository
+{
+    Task<UserToken?> FindAsync(string tokenHash, TokenPurpose purpose, CancellationToken ct);
+    Task AddAsync(UserToken token, CancellationToken ct);
+    // đánh dấu đã dùng mọi token còn hiệu lực, trừ exceptHash (chưa SaveChanges)
+    Task RevokeAllAsync(Guid userId, TokenPurpose purpose, CancellationToken ct, string? exceptHash = null);
+}
+
+public interface IPasswordResetMailer
+{
+    void Send(string email, string displayName, string token);
+}
+
 public sealed record GoogleIdentity(string Subject, string Email, string Name, string? Picture);
 
 public interface IGoogleTokenValidator
@@ -37,4 +50,5 @@ public interface IPasswordHasher
 public interface IAdminPolicy
 {
     bool IsAdminEmail(string email);
+    IReadOnlyList<string> Emails { get; }
 }

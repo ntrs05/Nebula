@@ -1,4 +1,4 @@
-import { http, uploadWithProgress } from '@/shared/http';
+import { http, tokenStore, uploadWithProgress } from '@/shared/http';
 import { wire } from '@/shared/realtime';
 import { fallbackAvatar } from '@/shared/assets';
 import type { AuthRepository } from '../application/ports';
@@ -21,6 +21,7 @@ interface UserDto {
 }
 interface LoginResponse {
   accessToken: string;
+  refreshToken?: string;
   user: UserDto;
 }
 
@@ -39,7 +40,7 @@ export function toUser(dto: UserDto): User {
   };
 }
 
-const toSession = (r: LoginResponse): AuthSession => ({ token: r.accessToken, user: toUser(r.user) });
+const toSession = (r: LoginResponse): AuthSession => ({ token: r.accessToken, refreshToken: r.refreshToken, user: toUser(r.user) });
 
 /** Hiện thực AuthRepository bằng REST API của backend. */
 export class HttpAuthRepository implements AuthRepository {
@@ -82,8 +83,16 @@ export class HttpAuthRepository implements AuthRepository {
   async changePassword(input: { currentPassword: string; newPassword: string }): Promise<void> {
     await http('/users/me/password', {
       method: 'PUT',
-      body: { currentPassword: input.currentPassword || null, newPassword: input.newPassword },
+      body: { currentPassword: input.currentPassword || null, newPassword: input.newPassword, refreshToken: tokenStore.getRefresh() },
     });
+  }
+
+  forgotPassword(email: string): Promise<void> {
+    return http<void>('/auth/forgot-password', { method: 'POST', body: { email } });
+  }
+
+  resetPassword(token: string, newPassword: string): Promise<void> {
+    return http<void>('/auth/reset-password', { method: 'POST', body: { token, newPassword } });
   }
 
   async uploadAvatar(file: File): Promise<string> {
@@ -92,8 +101,11 @@ export class HttpAuthRepository implements AuthRepository {
     return (await uploadWithProgress<{ url: string }>('/avatars', form)).url;
   }
 
-  /** JWT không có trạng thái phía server: đăng xuất chỉ cần xoá token ở client. */
-  async logout(): Promise<void> {}
+  /** Thu hồi refresh token ở server. Lỗi mạng thì vẫn đăng xuất ở client. */
+  async logout(): Promise<void> {
+    const refreshToken = tokenStore.getRefresh();
+    if (refreshToken) await http<void>('/auth/logout', { method: 'POST', body: { refreshToken } }).catch(() => {});
+  }
 }
 
 export function registerAuthWire(): void {

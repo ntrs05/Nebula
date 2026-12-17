@@ -19,4 +19,7 @@ public interface IMessagingApi
     Task<RecentChat> GetRecentChatAsync(Guid userId, Guid conversationId, int limit, DateTime? since = null, CancellationToken ct = default);
 
     Task<bool> PostAsBotAsync(Guid requesterId, Guid conversationId, string content, Guid? replyToId = null, CancellationToken ct = default);
+
+    // người này đọc được ít nhất một tin có đính kèm file đó không
+    Task<bool> CanAccessFileAsync(Guid userId, Guid fileId, CancellationToken ct = default);
 }

@@ -6,6 +6,8 @@ public sealed record UserRegistered(Guid UserId, string Email, string DisplayNam
 public sealed record UserLocked(Guid UserId, Guid ActorId, string Reason) : IntegrationEvent;
 public sealed record UserUnlocked(Guid UserId, Guid ActorId) : IntegrationEvent;
 public sealed record UserStatusChanged(Guid UserId, string Status) : IntegrationEvent;
+// mọi phiên cũ của người này bị thu hồi (ngắt cả kết nối realtime)
+public sealed record SessionsRevoked(Guid UserId) : IntegrationEvent;
 
 public sealed record ServerCreated(Guid ServerId, string Name, Guid OwnerId, Guid ActorId) : IntegrationEvent;
 public sealed record ServerDeleted(Guid ServerId, string Name, IReadOnlyList<Guid> MemberIds, Guid ActorId) : IntegrationEvent;

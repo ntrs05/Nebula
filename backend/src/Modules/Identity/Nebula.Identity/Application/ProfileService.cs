@@ -6,9 +6,10 @@ namespace Nebula.Identity.Application;
 
 public sealed record UpdateProfileRequest(string DisplayName, string? AvatarUrl, string? CoverUrl, string? Bio, string? Phone);
 public sealed record UserSettingsRequest(bool TypingIndicatorEnabled);
-public sealed record ChangePasswordRequest(string? CurrentPassword, string NewPassword);
+// RefreshToken = phiên hiện tại, được giữ lại khi đổi mật khẩu
+public sealed record ChangePasswordRequest(string? CurrentPassword, string NewPassword, string? RefreshToken = null);
 
-public sealed class ProfileService(IUserRepository users, IPasswordHasher hasher, UserTagService tags, IIdentityUnitOfWork uow, IEventBus bus, Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
+public sealed class ProfileService(IUserRepository users, IUserTokenRepository tokens, IPasswordHasher hasher, UserTagService tags, IIdentityUnitOfWork uow, IEventBus bus, Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
 {
     private static readonly Error NotFound = Error.NotFound("User.NotFound", "Không tìm thấy người dùng.");
 
@@ -59,6 +60,8 @@ public sealed class ProfileService(IUserRepository users, IPasswordHasher hasher
                 return Result.Failure(new Error("Auth.SamePassword", "Mật khẩu mới phải khác mật khẩu hiện tại."));
         }
         user.SetPasswordHash(hasher.Hash(req.NewPassword!));
+        // đăng xuất các thiết bị khác
+        await tokens.RevokeAllAsync(userId, TokenPurpose.Refresh, ct, req.RefreshToken is null ? null : UserToken.Hash(req.RefreshToken));
         await uow.SaveChangesAsync(ct);
         return Result.Success();
     }
@@ -79,6 +82,7 @@ public sealed class ProfileService(IUserRepository users, IPasswordHasher hasher
         var r = user.SetStatus(status);
         if (r.IsFailure) return r;
         await uow.SaveChangesAsync(ct);
+        cache.Remove($"user:{userId}");
         await bus.PublishAsync(new UserStatusChanged(userId, status.ToString()), ct);
         return Result.Success();
     }

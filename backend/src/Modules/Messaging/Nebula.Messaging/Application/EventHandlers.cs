@@ -120,7 +120,8 @@ public sealed class VoiceCleanupHandler(VoiceService voice)
     public Task HandleAsync(ServerDeleted e, CancellationToken ct) => voice.RemoveAsync(r => r.ServerId == e.ServerId, ct);
 }
 
-public sealed class UserLockedHandler(IRealtimeGateway gateway) : IEventHandler<UserLocked>
+public sealed class UserLockedHandler(IRealtimeGateway gateway) : IEventHandler<UserLocked>, IEventHandler<SessionsRevoked>
 {
     public Task HandleAsync(UserLocked e, CancellationToken ct) => gateway.DisconnectUserAsync(e.UserId, ct);
+    public Task HandleAsync(SessionsRevoked e, CancellationToken ct) => gateway.DisconnectUserAsync(e.UserId, ct);
 }
