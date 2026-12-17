@@ -45,6 +45,11 @@ public sealed class MessageService(
         if (created.IsFailure) return created.Error;
         var message = created.Value;
         await messages.AddAsync(message, ct);
+        // tin mới làm cuộc trò chuyện đã ẩn hiện lại ở cả hai phía
+        if (a.Conversation.IsDirect)
+            foreach (var participant in a.ParticipantIds)
+                if (await conversations.GetMemberAsync(conversationId, participant, ct) is { IsArchived: true } hidden)
+                    hidden.SetArchived(false);
         await uow.SaveChangesAsync(ct);
 
         // realtime, thông báo do các handler của MessageSent lo

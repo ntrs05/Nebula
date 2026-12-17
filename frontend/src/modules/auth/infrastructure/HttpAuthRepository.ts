@@ -2,7 +2,7 @@ import { http, tokenStore, uploadWithProgress } from '@/shared/http';
 import { wire } from '@/shared/realtime';
 import { fallbackAvatar } from '@/shared/assets';
 import type { AuthRepository } from '../application/ports';
-import type { AuthSession, LoginInput, ProfileInput, RegisterInput, User } from '../domain/User';
+import type { AuthSession, LoginInput, ProfileInput, RegisterInput, User, UserStatus } from '../domain/User';
 
 /** Dạng JSON backend Nebula trả về (check LoginResponse / UserDto). */
 interface UserDto {
@@ -18,7 +18,11 @@ interface UserDto {
   phone?: string | null;
   hasPassword?: boolean;
   systemRole?: string;
+  preferredStatus?: string;
+  typingIndicatorEnabled?: boolean;
 }
+
+const STATUS_DTO = { online: 'Online', idle: 'Idle', dnd: 'DoNotDisturb' } as const;
 interface LoginResponse {
   accessToken: string;
   refreshToken?: string;
@@ -37,6 +41,8 @@ export function toUser(dto: UserDto): User {
     bio: dto.bio ?? '',
     hasPassword: dto.hasPassword ?? true,
     isAdmin: dto.systemRole === 'Admin',
+    status: dto.preferredStatus === 'DoNotDisturb' ? 'dnd' : dto.preferredStatus === 'Idle' ? 'idle' : 'online',
+    typingIndicator: dto.typingIndicatorEnabled ?? true,
   };
 }
 
@@ -85,6 +91,14 @@ export class HttpAuthRepository implements AuthRepository {
       method: 'PUT',
       body: { currentPassword: input.currentPassword || null, newPassword: input.newPassword, refreshToken: tokenStore.getRefresh() },
     });
+  }
+
+  setStatus(status: UserStatus): Promise<void> {
+    return http<void>('/users/me/status', { method: 'PUT', body: { status: STATUS_DTO[status] } });
+  }
+
+  async setTypingIndicator(enabled: boolean): Promise<void> {
+    await http('/users/me/settings', { method: 'PUT', body: { typingIndicatorEnabled: enabled } });
   }
 
   forgotPassword(email: string): Promise<void> {

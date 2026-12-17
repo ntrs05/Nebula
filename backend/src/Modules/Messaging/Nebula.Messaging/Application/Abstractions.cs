@@ -44,6 +44,8 @@ public interface IMessageRepository
     Task<IReadOnlyList<Message>> ListAsync(Guid conversationId, DateTime? before, DateTime? after, int take, CancellationToken ct);
     Task<IReadOnlyList<Message>> SearchAsync(SearchQuery query, CancellationToken ct);
     Task<IReadOnlyList<Message>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+    // đếm tin của người khác sau mốc since (tối đa cap), và trong đó bao nhiêu tin nhắc mình
+    Task<(int Count, int Mentions)> CountSinceAsync(Guid conversationId, Guid userId, DateTime since, int cap, CancellationToken ct);
     // các hội thoại còn tin (chưa xóa) đính kèm file này
     Task<IReadOnlyList<Guid>> ListConversationIdsWithFileAsync(Guid fileId, CancellationToken ct);
     Task AddAsync(Message message, CancellationToken ct);

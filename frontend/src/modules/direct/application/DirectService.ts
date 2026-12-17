@@ -41,6 +41,33 @@ export class DirectService {
     return chat;
   }
 
+  async hide(conversationId: string): Promise<void> {
+    await this.repo.setArchived(conversationId, true);
+    this.drop(conversationId);
+  }
+
+  async clearHistory(conversationId: string): Promise<void> {
+    await this.repo.clear(conversationId);
+    this.drop(conversationId);
+    this.bus.publish('direct.cleared', { conversationId });
+  }
+
+  listHidden(): Promise<DirectChat[]> {
+    return this.repo.listArchived();
+  }
+
+  async unhide(conversationId: string): Promise<void> {
+    await this.repo.setArchived(conversationId, false);
+    await this.load();
+  }
+
+  private drop(conversationId: string): void {
+    useDirectStore.setState((s) => ({
+      chats: s.chats.filter((c) => c.id !== conversationId),
+      activeId: s.activeId === conversationId ? null : s.activeId,
+    }));
+  }
+
   /** Mở một cuộc trò chuyện (null = rời khỏi). Mở thì coi như đã đọc. */
   setActive(id: string | null): void {
     useDirectStore.setState((s) => ({

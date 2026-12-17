@@ -114,6 +114,10 @@ export class HttpServerRepository implements ServerRepository {
     await http(`/servers/${serverId}/invites`, { method: 'POST', body: { userId } });
   }
 
+  listUnread() {
+    return http<Array<{ channelId: string; serverId: string; count: number; mentions: number }>>('/unread');
+  }
+
   async listInvitations(): Promise<Invitation[]> {
     const list = await http<InvitationDto[]>('/join-requests/invitations');
     return list.map((i) => ({

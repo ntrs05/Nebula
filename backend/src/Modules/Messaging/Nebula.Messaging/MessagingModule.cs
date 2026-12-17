@@ -21,6 +21,7 @@ public static class MessagingModule
         services.AddScoped<ConversationAccess>();
         services.AddScoped<ChannelService>();
         services.AddScoped<DirectService>();
+        services.AddScoped<UnreadService>();
         services.AddScoped<MessageService>();
         services.AddScoped<MessageDtoFactory>();
         services.AddScoped<IMessagingApi, MessagingApi>();

@@ -1,6 +1,6 @@
 import type { AppEventBus } from '@/shared/event-bus';
 import { tokenStore } from '@/shared/http';
-import type { AuthSession, LoginInput, ProfileInput, RegisterInput } from '../domain/User';
+import type { AuthSession, LoginInput, ProfileInput, RegisterInput, User, UserStatus } from '../domain/User';
 import type { AuthRepository } from './ports';
 import { useAuthStore } from './authStore';
 
@@ -78,6 +78,21 @@ export class AuthService {
     // Tài khoản Google vừa đặt mật khẩu lần đầu -> từ giờ phải nhập mật khẩu hiện tại khi đổi.
     const user = useAuthStore.getState().user;
     if (user && !user.hasPassword) useAuthStore.setState({ user: { ...user, hasPassword: true } });
+  }
+
+  async setStatus(status: UserStatus): Promise<void> {
+    await this.repo.setStatus(status);
+    this.patchUser({ status });
+  }
+
+  async setTypingIndicator(typingIndicator: boolean): Promise<void> {
+    await this.repo.setTypingIndicator(typingIndicator);
+    this.patchUser({ typingIndicator });
+  }
+
+  private patchUser(patch: Partial<User>): void {
+    const user = useAuthStore.getState().user;
+    if (user) useAuthStore.setState({ user: { ...user, ...patch } });
   }
 
   forgotPassword(email: string): Promise<void> {

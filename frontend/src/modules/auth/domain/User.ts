@@ -7,7 +7,11 @@ export interface User extends UserProfile {
   bio: string;
   hasPassword: boolean;
   isAdmin: boolean;
+  status: UserStatus;
+  typingIndicator: boolean;
 }
+
+export type UserStatus = 'online' | 'idle' | 'dnd';
 
 export interface AuthSession {
   token: string;

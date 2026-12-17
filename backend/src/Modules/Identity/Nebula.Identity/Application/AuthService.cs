@@ -9,11 +9,11 @@ public sealed record LoginResponse(string AccessToken, UserDto User, string Refr
 public sealed record UserDto(
     Guid Id, string Email, string DisplayName, string? AvatarUrl, string? CoverUrl, string? Bio, string? Phone,
     string SystemRole, string Status, DateTime? LastSeenAt, bool IsLocked, string? LockedReason, bool TypingIndicatorEnabled, DateTime CreatedAt,
-    string Username = "", bool HasPassword = false, string UserCode = "")
+    string Username = "", bool HasPassword = false, string UserCode = "", string PreferredStatus = "Online")
 {
     public static UserDto From(User u) => new(u.Id, u.Email, u.DisplayName, u.AvatarUrl, u.CoverUrl, u.Bio, u.Phone,
         u.SystemRole.ToString(), u.Status.ToString(), u.LastSeenAt, u.IsLocked, u.LockedReason, u.Settings.TypingIndicatorEnabled, u.CreatedAt,
-        u.Username, u.HasPassword, u.UserCode);
+        u.Username, u.HasPassword, u.UserCode, u.PreferredStatus.ToString());
 }
 
 public sealed record RegisterRequest(string Email, string DisplayName, string Password, string? AvatarUrl);

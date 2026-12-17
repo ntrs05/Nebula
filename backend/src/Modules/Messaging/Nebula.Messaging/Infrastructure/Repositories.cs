@@ -99,6 +99,15 @@ internal sealed class EfMessageRepository(MessagingDbContext db) : IMessageRepos
 
     public async Task AddAsync(Message message, CancellationToken ct) => await db.Messages.AddAsync(message, ct);
 
+    public async Task<(int Count, int Mentions)> CountSinceAsync(Guid conversationId, Guid userId, DateTime since, int cap, CancellationToken ct)
+    {
+        var unread = db.Messages.AsNoTracking()
+            .Where(m => m.ConversationId == conversationId && m.SenderId != userId && m.DeletedAt == null && m.CreatedAt > since);
+        var count = await unread.Take(cap).CountAsync(ct);
+        var mentions = count == 0 ? 0 : await unread.Where(m => m.Mentions.Any(x => x.UserId == userId)).Take(cap).CountAsync(ct);
+        return (count, mentions);
+    }
+
     public async Task<IReadOnlyList<Message>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
         => await db.Messages.AsNoTracking().Where(m => ids.Contains(m.Id)).ToListAsync(ct);
 

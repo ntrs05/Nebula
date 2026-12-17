@@ -50,8 +50,18 @@ export class ChatService {
     });
     // Người dùng mở kênh text -> tải lịch sử (UC05)
     bus.subscribe('channel.selected', ({ channel }) => {
-      if (channel.type === 'text') void this.loadInitial(channel.id);
+      if (channel.type !== 'text') return;
+      void this.loadInitial(channel.id);
+      void this.repo.markRead(channel.id).catch(() => {});
     });
+    // Xóa lịch sử chat 1-1 phía mình -> bỏ bản đang giữ để lần sau tải lại
+    bus.subscribe('direct.cleared', ({ conversationId }) =>
+      useChatStore.setState((s) => {
+        const { [conversationId]: _old, ...history } = s.history;
+        void _old;
+        return { history };
+      }),
+    );
     // Tin nhắn mới (từ chính mình hoặc người khác qua realtime) -> cập nhật danh sách (UC04)
     bus.subscribe('chat.message.created', ({ message }) => {
       const h = useChatStore.getState().history[message.channelId];
@@ -180,6 +190,16 @@ export class ChatService {
 
   search(channelId: string, query: string, filters?: SearchFilters): Promise<Message[]> {
     return this.repo.search(channelId, query.trim(), filters);
+  }
+
+  async myFiles() {
+    const [usage, files] = await Promise.all([this.files.usage(), this.files.listMine()]);
+    return { usage, files };
+  }
+
+  deleteFile(fileId: string): Promise<void> {
+    this.urlCache.delete(fileId);
+    return this.files.remove(fileId);
   }
 
   /** Chọn (hoặc bỏ chọn) tin để trả lời. */

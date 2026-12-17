@@ -92,6 +92,9 @@ internal sealed class MessagingEndpoints : IModuleEndpoints
             => (await s.UpdateAsync(c.User.GetUserId(), id, r.ClientId, r.Muted, r.Deafened, ct)).ToHttp());
 
         // tìm kiếm có bộ lọc
+        api.MapGet("unread", async (HttpContext c, UnreadService s, CancellationToken ct)
+            => Results.Ok(await s.ListAsync(c.User.GetUserId(), ct)));
+
         api.MapGet("search", async (string? q, Guid? senderId, Guid? conversationId, DateTime? from, DateTime? to, int? skip, int? take,
                 HttpContext c, MessageService s, CancellationToken ct)
             => Results.Ok(await s.SearchAsync(c.User.GetUserId(), q, senderId, conversationId, from, to, skip ?? 0, take ?? 30, ct)));

@@ -59,6 +59,8 @@ export interface ServerRepository {
   invite(serverId: string, userId: string): Promise<void>;
   listInvitations(): Promise<Invitation[]>;
   respondInvitation(invitationId: string, accept: boolean): Promise<void>;
+  /** Số tin chưa đọc đang lưu trên server (để còn đúng sau khi tải lại trang). */
+  listUnread(): Promise<Array<{ channelId: string; serverId: string; count: number; mentions: number }>>;
 }
 
 /** Cài đặt thông báo / tắt âm của TỪNG server, lưu theo người dùng. */

@@ -45,6 +45,14 @@ export class HttpNotificationRepository implements NotificationRepository {
   markAllRead(): Promise<void> {
     return http<void>('/notifications/read-all', { method: 'PUT' });
   }
+
+  async getMentionsOnly(): Promise<boolean> {
+    return (await http<{ mentionsOnly: boolean }>('/notifications/preferences')).mentionsOnly;
+  }
+
+  setMentionsOnly(value: boolean): Promise<void> {
+    return http<void>('/notifications/preferences/mentions-only', { method: 'PUT', body: { value } });
+  }
 }
 
 /** Thông báo mới đẩy realtime từ backend. */

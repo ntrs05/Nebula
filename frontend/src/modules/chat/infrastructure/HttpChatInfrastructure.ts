@@ -124,6 +124,22 @@ export class HttpMessageRepository implements MessageRepository {
 }
 
 export class HttpFileStorage implements FileStorage {
+  async listMine() {
+    const list = await http<Array<FileDto & { url: string; createdAt: string }>>('/files');
+    // ảnh đại diện nằm riêng, không xóa ở đây
+    return list
+      .filter((f) => !f.url.includes('/avatars/'))
+      .map((f) => ({ id: f.id, name: f.fileName, size: f.sizeBytes, createdAt: f.createdAt }));
+  }
+
+  usage() {
+    return http<{ usedBytes: number; limitBytes: number }>('/files/quota');
+  }
+
+  remove(fileId: string): Promise<void> {
+    return http<void>(`/files/${fileId}`, { method: 'DELETE' });
+  }
+
   async upload(file: File, onProgress: (ratio: number) => void): Promise<Attachment> {
     const form = new FormData();
     form.append('file', file);

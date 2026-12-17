@@ -8,5 +8,7 @@ export interface AdminRepository {
   setQuotaMb(id: string, quotaMb: number): Promise<void>;
   listServers(q?: string): Promise<AdminServer[]>;
   deleteServer(id: string): Promise<void>;
+  getSettings(): Promise<Array<{ key: string; value: string }>>;
+  setSetting(key: string, value: string): Promise<void>;
   listAuditLogs(query: { action?: string; skip: number; take: number }): Promise<AuditEntry[]>;
 }

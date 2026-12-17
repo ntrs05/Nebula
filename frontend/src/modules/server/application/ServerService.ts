@@ -47,7 +47,8 @@ export class ServerService {
     bus.subscribe('auth.loggedIn', ({ user }) => {
       useServerStore.setState({ meId: user.id });
       void this.loadMyServers();
-      void this.loadSettings();
+      // cần cài đặt thông báo trước để biết server nào tắt âm
+      void this.loadSettings().then(() => this.loadUnread());
       void this.loadInvitations();
     });
     bus.subscribe('auth.loggedOut', () => {
@@ -88,7 +89,12 @@ export class ServerService {
     bus.subscribe('chat.message.created', ({ message }) => {
       const s = useServerStore.getState();
       if (!message.serverId) return;
-      if (message.author.id === s.meId || message.channelId === s.activeChannelId) return;
+      if (message.author.id === s.meId) return;
+      if (message.channelId === s.activeChannelId) {
+        // đang xem kênh: lưu mốc đã đọc để tải lại trang không báo lại
+        this.bus.publish('server.markedRead', { serverId: message.serverId, channelIds: [message.channelId] });
+        return;
+      }
       if (!shouldCountUnread(s.settings[message.serverId], isMentioned(message.content, s.meId))) return;
       const prev = s.unread[message.channelId]?.count ?? 0;
       useServerStore.setState({
@@ -102,6 +108,24 @@ export class ServerService {
     useServerStore.setState({ servers, serversLoaded: true });
     servers.forEach((s) => this.watch(s.id));
     this.bus.publish('server.listLoaded', { serverIds: servers.map((s) => s.id) });
+  }
+
+  /** Số chưa đọc lưu trên server, lọc theo cài đặt thông báo của từng server. */
+  async loadUnread(): Promise<void> {
+    try {
+      const list = await this.repo.listUnread();
+      const s = useServerStore.getState();
+      const unread: typeof s.unread = {};
+      for (const u of list) {
+        const settings = s.settings[u.serverId];
+        // đếm riêng tin thường và tin nhắc mình theo đúng quy tắc khi nhận realtime
+        const count = (shouldCountUnread(settings, false) ? u.count - u.mentions : 0) + (shouldCountUnread(settings, true) ? u.mentions : 0);
+        if (count > 0 && u.channelId !== s.activeChannelId) unread[u.channelId] = { serverId: u.serverId, count };
+      }
+      useServerStore.setState({ unread: { ...unread, ...s.unread } });
+    } catch {
+      /* không lấy được thì chỉ đếm tin mới */
+    }
   }
 
   // ===== Cài đặt thông báo / tắt âm theo server (chuột phải vào server) =====

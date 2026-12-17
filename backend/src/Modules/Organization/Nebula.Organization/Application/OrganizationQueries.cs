@@ -20,4 +20,7 @@ public sealed class OrganizationQueries(IServerRepository servers, IIdentityApi 
     {
         return (await servers.ListForUserAsync(userId, ct)).Select(g => g.Id).ToList();
     }
+
+    public async Task<IReadOnlyDictionary<Guid, DateTime>> GetJoinedServersAsync(Guid userId, CancellationToken ct = default)
+        => (await servers.ListForUserAsync(userId, ct)).ToDictionary(g => g.Id, g => g.Members.First(m => m.UserId == userId).CreatedAt);
 }

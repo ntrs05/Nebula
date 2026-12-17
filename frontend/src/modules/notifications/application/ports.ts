@@ -5,4 +5,6 @@ export interface NotificationRepository {
   unreadCount(): Promise<number>;
   markRead(id: string): Promise<void>;
   markAllRead(): Promise<void>;
+  getMentionsOnly(): Promise<boolean>;
+  setMentionsOnly(value: boolean): Promise<void>;
 }

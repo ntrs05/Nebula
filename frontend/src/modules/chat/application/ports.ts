@@ -26,7 +26,22 @@ export interface MessageRepository {
   send(channelId: string, input: { content: string; attachmentIds: string[]; nonce: string; replyToId?: string }): Promise<Message>;
 }
 
+export interface UploadedFile {
+  id: string;
+  name: string;
+  size: number;
+  createdAt: string;
+}
+
+export interface StorageUsage {
+  usedBytes: number;
+  limitBytes: number;
+}
+
 export interface FileStorage {
+  listMine(): Promise<UploadedFile[]>;
+  usage(): Promise<StorageUsage>;
+  remove(fileId: string): Promise<void>;
   /** UC06 — tải file/ảnh lên, báo tiến độ 0..1. */
   upload(file: File, onProgress: (ratio: number) => void): Promise<Attachment>;
   /** Lấy URL hiển thị cho tệp đính kèm. */
