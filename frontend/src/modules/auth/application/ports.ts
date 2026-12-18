@@ -1,9 +1,19 @@
-import type { AuthSession, LoginInput, RegisterInput, User } from '../domain/User';
+import type { AuthSession, LoginInput, PendingRegistration, ProfileInput, RegisterInput, User, UserStatus } from '../domain/User';
 
-/** Cổng ra (output port) — tầng infrastructure hiện thực bằng Mock hoặc HTTP. */
 export interface AuthRepository {
   login(input: LoginInput): Promise<AuthSession>;
-  register(input: Omit<RegisterInput, 'confirmPassword'>): Promise<AuthSession>;
+  /** Gửi mã OTP tới email; tài khoản chỉ được tạo sau verifyRegistration. */
+  register(input: Omit<RegisterInput, 'confirmPassword'>): Promise<PendingRegistration>;
+  verifyRegistration(ticket: string, code: string): Promise<AuthSession>;
+  resendRegistrationCode(ticket: string): Promise<void>;
+  loginWithGoogle(idToken: string): Promise<AuthSession>;
   me(): Promise<User>;
   logout(): Promise<void>;
+  setStatus(status: UserStatus): Promise<void>;
+  setTypingIndicator(enabled: boolean): Promise<void>;
+  forgotPassword(email: string): Promise<void>;
+  resetPassword(token: string, newPassword: string): Promise<void>;
+  updateProfile(input: ProfileInput): Promise<User>;
+  changePassword(input: { currentPassword: string; newPassword: string }): Promise<void>;
+  uploadAvatar(file: File): Promise<string>;
 }

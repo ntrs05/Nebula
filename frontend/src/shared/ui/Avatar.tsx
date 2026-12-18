@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { backendUrl } from '../config';
 import { cn, initials } from '../lib';
 
 interface AvatarProps {
@@ -6,7 +7,7 @@ interface AvatarProps {
   name: string;
   size?: number;
   speaking?: boolean;
-  status?: 'online' | 'offline';
+  status?: 'online' | 'idle' | 'dnd' | 'offline';
   className?: string;
 }
 
@@ -19,7 +20,7 @@ export function Avatar({ src, name, size = 40, speaking, status, className }: Av
     >
       {src && !broken ? (
         <img
-          src={src}
+          src={backendUrl(src)}
           alt={name}
           onError={() => setBroken(true)}
           className="h-full w-full rounded-full bg-ink-600 object-cover"
@@ -37,7 +38,7 @@ export function Avatar({ src, name, size = 40, speaking, status, className }: Av
         <span
           className={cn(
             'absolute -bottom-0.5 -right-0.5 rounded-full border-[3px] border-ink-800',
-            status === 'online' ? 'bg-emerald-400' : 'bg-slate-500',
+            { online: 'bg-emerald-400', idle: 'bg-amber-400', dnd: 'bg-rose-500', offline: 'bg-slate-500' }[status],
           )}
           style={{ width: size * 0.36, height: size * 0.36 }}
         />

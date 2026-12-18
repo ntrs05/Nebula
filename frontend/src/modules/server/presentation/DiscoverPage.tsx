@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Search, Users } from 'lucide-react';
+import { Check, Clock, Search, Users } from 'lucide-react';
 import { art } from '@/shared/assets';
 import { errorMessage } from '@/shared/http';
 import { toast } from '@/shared/event-bus';
 import { Button, Spinner } from '@/shared/ui';
 import { useServerStore } from '../application/serverStore';
-import type { Server } from '../domain/models';
-import { serverService } from '../module';
+import type { PendingRequest, Server } from '../domain/models';
+import { serverAdminService, serverService } from '../module';
 
 const gradients = [
   'from-brand-500/60 to-aurora-500/50',
@@ -23,8 +23,16 @@ export function DiscoverPage() {
   const [servers, setServers] = useState<Server[] | null>(null);
   const [query, setQuery] = useState('');
   const [joining, setJoining] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingRequest[]>([]);
+
+  const loadPending = () =>
+    serverAdminService()
+      .listMyRequests()
+      .then(setPending)
+      .catch(() => {});
 
   useEffect(() => {
+    void loadPending();
     serverService()
       .listPublicServers()
       .then(setServers)
@@ -39,9 +47,24 @@ export function DiscoverPage() {
     return (servers ?? []).filter((s) => !q || s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q));
   }, [servers, query]);
 
+  const cancel = async (request: PendingRequest) => {
+    try {
+      await serverAdminService().cancelRequest(request.id);
+      await loadPending();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
+
   const join = async (server: Server) => {
     setJoining(server.id);
     try {
+      if (server.joinPolicy === 'request') {
+        await serverAdminService().requestToJoin(server.id);
+        toast.success(`Đã gửi yêu cầu vào "${server.name}", chờ duyệt`);
+        await loadPending();
+        return;
+      }
       await serverService().joinPublic(server.id);
       toast.success(`Đã tham gia "${server.name}"`);
       navigate(`/app/${server.id}`);
@@ -88,6 +111,7 @@ export function DiscoverPage() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((s, i) => {
               const joined = myServers.some((m) => m.id === s.id);
+              const request = pending.find((p) => p.serverId === s.id);
               return (
                 <article key={s.id} className="group overflow-hidden rounded-2xl border border-white/5 bg-ink-750 transition hover:-translate-y-1 hover:border-brand-400/40 hover:shadow-glow">
                   <div className={`relative h-24 bg-gradient-to-br ${gradients[i % gradients.length]}`}>
@@ -106,9 +130,13 @@ export function DiscoverPage() {
                         <Button size="sm" variant="secondary" icon={<Check size={15} />} onClick={() => navigate(`/app/${s.id}`)}>
                           Đã tham gia
                         </Button>
+                      ) : request ? (
+                        <Button size="sm" variant="ghost" icon={<Clock size={15} />} title="Bấm để hủy yêu cầu" onClick={() => void cancel(request)}>
+                          Chờ duyệt · Hủy
+                        </Button>
                       ) : (
                         <Button size="sm" loading={joining === s.id} onClick={() => join(s)}>
-                          Tham gia
+                          {s.joinPolicy === 'request' ? 'Xin tham gia' : 'Tham gia'}
                         </Button>
                       )}
                     </div>

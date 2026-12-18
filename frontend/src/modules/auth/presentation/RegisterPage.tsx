@@ -5,9 +5,11 @@ import { avatars } from '@/shared/assets';
 import { errorMessage } from '@/shared/http';
 import { cn, randomPick } from '@/shared/lib';
 import { Button, Input } from '@/shared/ui';
-import { hasErrors, validateRegister, type FieldErrors, type RegisterInput } from '../domain/User';
+import { hasErrors, validateRegister, type FieldErrors, type PendingRegistration, type RegisterInput } from '../domain/User';
 import { authService } from '../module';
 import { AuthLayout } from './AuthLayout';
+import { GoogleSignIn } from './GoogleSignIn';
+import { OtpStep } from './OtpStep';
 import { PasswordInput } from './PasswordInput';
 
 export function RegisterPage() {
@@ -22,6 +24,7 @@ export function RegisterPage() {
   const [errors, setErrors] = useState<FieldErrors<RegisterInput>>({});
   const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState<PendingRegistration | null>(null);
 
   const set = <K extends keyof RegisterInput>(key: K, value: RegisterInput[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -33,13 +36,20 @@ export function RegisterPage() {
     if (hasErrors(v)) return;
     setLoading(true);
     try {
-      await authService().register(form);
-      navigate('/app', { replace: true });
+      setPending(await authService().register(form));
     } catch (err) {
       setServerError(errorMessage(err));
     } finally {
       setLoading(false);
     }
+  }
+
+  if (pending) {
+    return (
+      <AuthLayout>
+        <OtpStep pending={pending} onVerified={() => navigate('/app', { replace: true })} onBack={() => setPending(null)} />
+      </AuthLayout>
+    );
   }
 
   return (
@@ -74,10 +84,11 @@ export function RegisterPage() {
           </div>
         </div>
         <Input
-          label="Email"
+          label="Gmail"
           type="email"
           autoComplete="email"
-          placeholder="ban@vidu.com"
+          placeholder="ban@gmail.com"
+          hint="Mã xác minh sẽ được gửi tới địa chỉ này."
           value={form.email}
           error={errors.email}
           onChange={(e) => set('email', e.target.value)}
@@ -111,9 +122,11 @@ export function RegisterPage() {
           </div>
         )}
         <Button type="submit" size="lg" className="w-full" loading={loading} icon={<UserPlus size={18} />}>
-          Đăng ký
+          Gửi mã xác minh
         </Button>
       </form>
+
+      <GoogleSignIn text="signup_with" onSuccess={() => navigate('/app', { replace: true })} onError={setServerError} />
 
       <p className="mt-5 text-center text-sm text-muted">
         Đã có tài khoản?{' '}

@@ -1,29 +1,27 @@
-import { config } from '../config';
+const ACCESS = 'nebula.token';
+const REFRESH = 'nebula.refresh';
 
-const KEY = 'nebula.token';
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
 
-/**
- * Nơi lưu access token.
- *  - mock: sessionStorage → MỖI TAB một phiên, nên có thể mở 2 tab với 2 tài khoản
- *          khác nhau để thử chat/voice realtime (dữ liệu "server" vẫn dùng chung).
- *  - http: localStorage → giữ đăng nhập giữa các tab như ứng dụng thật.
- */
-const storage = (): Storage => (config.apiMode === 'mock' ? sessionStorage : localStorage);
+function write(key: string, value: string | null) {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    /* bỏ qua: chế độ riêng tư */
+  }
+}
 
+/** Nơi lưu access token + refresh token (localStorage: giữ đăng nhập giữa các tab). */
 export const tokenStore = {
-  get(): string | null {
-    try {
-      return storage().getItem(KEY);
-    } catch {
-      return null;
-    }
-  },
-  set(token: string | null) {
-    try {
-      if (token) storage().setItem(KEY, token);
-      else storage().removeItem(KEY);
-    } catch {
-      /* bỏ qua: chế độ riêng tư */
-    }
-  },
+  get: (): string | null => read(ACCESS),
+  set: (token: string | null) => write(ACCESS, token),
+  getRefresh: (): string | null => read(REFRESH),
+  setRefresh: (token: string | null) => write(REFRESH, token),
 };

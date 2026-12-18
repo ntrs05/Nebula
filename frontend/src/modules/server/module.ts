@@ -1,14 +1,22 @@
-import type { ApiMode } from '@/shared/config';
 import type { AppEventBus } from '@/shared/event-bus';
 import type { RealtimeHub } from '@/shared/realtime';
+import { ServerAdminService } from './application/ServerAdminService';
 import { ServerService } from './application/ServerService';
-import { createServerRepository } from './infrastructure';
+import { createServerInfrastructure } from './infrastructure';
 
 let instance: ServerService | null = null;
+let admin: ServerAdminService | null = null;
 
-export function initServerModule(deps: { bus: AppEventBus; hub: RealtimeHub; mode: ApiMode }): ServerService {
-  instance = new ServerService(createServerRepository(deps.mode), deps.bus, deps.hub);
+export function initServerModule(deps: { bus: AppEventBus; hub: RealtimeHub }): ServerService {
+  const infra = createServerInfrastructure();
+  instance = new ServerService(infra.servers, infra.settings, deps.bus, deps.hub);
+  admin = new ServerAdminService(infra.admin, instance, deps.bus);
   return instance;
+}
+
+export function serverAdminService(): ServerAdminService {
+  if (!admin) throw new Error('Module Server chưa được khởi tạo');
+  return admin;
 }
 
 export function serverService(): ServerService {

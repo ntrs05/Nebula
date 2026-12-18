@@ -1,24 +1,25 @@
 /**
  * Cấu hình toàn cục — đọc từ biến môi trường của Vite (.env).
- *
- * VITE_API_MODE=mock  → chạy độc lập, "backend giả" nằm trong trình duyệt
- *                       (localStorage + IndexedDB + BroadcastChannel giữa các tab).
- * VITE_API_MODE=http  → gọi REST API + Socket.IO của backend thật.
+ * Frontend luôn gọi REST API + SignalR của backend Nebula (ASP.NET Core).
  */
-export type ApiMode = 'mock' | 'http';
+/**
+ * Đường dẫn "/api/..." do backend trả về (vd ảnh đại diện). Khi frontend và backend khác địa chỉ
+ * (VITE_API_BASE_URL là URL đầy đủ) thì phải gắn thêm địa chỉ backend.
+ */
+export function backendUrl(path: string, apiBase: string = config.apiBaseUrl): string {
+  return path.startsWith('/api/') && /^https?:\/\//.test(apiBase) ? new URL(path, apiBase).href : path;
+}
 
 export const config = {
   appName: 'Nebula',
-  apiMode: (import.meta.env.VITE_API_MODE as ApiMode) || 'mock',
+  /** REST API. Mặc định đi qua proxy của Vite (/api → backend) nên không bị chặn CORS. */
   apiBaseUrl: import.meta.env.VITE_API_BASE_URL || '/api',
-  socketUrl: import.meta.env.VITE_SOCKET_URL || '',
+  /** SignalR hub realtime của backend (cùng proxy). */
+  hubUrl: import.meta.env.VITE_HUB_URL || '/hubs/chat',
+  /** OAuth Client ID (loại Web application) của Google Cloud. Trống thì ẩn nút "Tiếp tục với Google". */
+  googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] as RTCIceServer[],
   messagePageSize: 30,
-  maxUploadBytes: 8 * 1024 * 1024,
+  /** Backend cho phép tối đa 25 MB mỗi file (Storage:MaxFileMb). */
+  maxUploadBytes: 25 * 1024 * 1024,
 } as const;
-
-/** Tài khoản demo của backend giả lập (mật khẩu chung: 123456). */
-export const demoAccounts = [
-  { email: 'admin@nebula.vn', password: '123456', label: 'Admin', hint: 'Quản trị viên — được tạo kênh' },
-  { email: 'user@nebula.vn', password: '123456', label: 'User', hint: 'Người dùng thường' },
-] as const;
