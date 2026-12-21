@@ -24,6 +24,7 @@ export function initVoiceModule(deps: { bus: AppEventBus; hub: RealtimeHub }): V
     new WebAudioLevelMeter(),
     deps.bus,
     deps.hub,
+    devices,
   );
   return instance;
 }

@@ -1,4 +1,5 @@
-import type { AudioDevicesPort, AudioDeviceInfo, MicTestSession, PlaybackHandle } from '../application/ports';
+import type { AudioDevicesPort, AudioDeviceInfo, MicTestSession, PlaybackHandle, VoiceFeedbackPort } from '../application/ports';
+import { useVoiceSettings } from '../application/voiceSettings';
 
 type SinkAudio = HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
 
@@ -32,7 +33,22 @@ async function route(audio: SinkAudio, speakerId: string, volume: number) {
   }
 }
 
-export class BrowserAudioDevices implements AudioDevicesPort {
+export class BrowserAudioDevices implements AudioDevicesPort, VoiceFeedbackPort {
+  private toggleAudio: SinkAudio | null = null;
+
+  async playToggleSound(enabled: boolean): Promise<void> {
+    const { speakerId, speakerVolume } = useVoiceSettings.getState();
+    this.toggleAudio?.pause();
+    this.toggleAudio = null;
+    if (speakerVolume === 0) return;
+
+    const file = enabled ? 'voice-on.wav' : 'voice-off.wav';
+    const audio: SinkAudio = new Audio(`${import.meta.env.BASE_URL}sounds/${file}`);
+    this.toggleAudio = audio;
+    await route(audio, speakerId, speakerVolume);
+    if (this.toggleAudio === audio) await audio.play();
+  }
+
   supportsSpeakerSelect(): boolean {
     return typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
   }
