@@ -2,7 +2,7 @@ import type { AppEventBus } from '@/shared/event-bus';
 import { errorMessage } from '@/shared/http';
 import { topics, type RealtimeHub } from '@/shared/realtime';
 import type { VoiceChannelRef } from '../domain/models';
-import type { AudioLevelMeter, MicrophonePort, PeerMesh, VoicePresenceRepository } from './ports';
+import type { AudioLevelMeter, MicrophonePort, PeerMesh, VoiceFeedbackPort, VoicePresenceRepository } from './ports';
 import { removeParticipant, resetVoiceStore, upsertParticipant, useVoiceStore } from './voiceStore';
 
 const HEARTBEAT_MS = 10_000;
@@ -28,6 +28,7 @@ export class VoiceService {
     private readonly meter: AudioLevelMeter,
     private readonly bus: AppEventBus,
     private readonly hub: RealtimeHub,
+    private readonly feedback: VoiceFeedbackPort,
   ) {
     mesh.onRemoteStream((cid, stream) => {
       useVoiceStore.setState((s) => {
@@ -146,6 +147,7 @@ export class VoiceService {
     useVoiceStore.setState({ muted, deafened: muted ? s.deafened : false });
     this.applyMute();
     this.syncState();
+    void this.feedback.playToggleSound(!muted).catch(() => {});
   }
 
   toggleDeafen(): void {
@@ -154,6 +156,7 @@ export class VoiceService {
     useVoiceStore.setState({ deafened, muted: deafened ? true : this.local ? false : s.muted });
     this.applyMute();
     this.syncState();
+    void this.feedback.playToggleSound(!deafened).catch(() => {});
   }
 
   private async loadServer(serverId: string) {

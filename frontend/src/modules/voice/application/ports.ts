@@ -14,6 +14,10 @@ export interface MicrophonePort {
   getMicrophone(): Promise<MediaStream>;
 }
 
+export interface VoiceFeedbackPort {
+  playToggleSound(enabled: boolean): Promise<void>;
+}
+
 /** Lưới kết nối WebRTC (mesh) giữa các thành viên trong kênh. */
 export interface PeerMesh {
   join(channelId: string, local: MediaStream | null): void;
