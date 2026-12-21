@@ -19,6 +19,18 @@ export function LoginPage() {
 
   const redirectTo = (location.state as { from?: string } | null)?.from ?? '/app';
 
+  function updateField(field: keyof LoginInput, value: string) {
+    const nextForm = { ...form, [field]: value };
+    setForm(nextForm);
+
+    if (!errors[field] || validateLogin(nextForm)[field]) return;
+    setErrors((current) => {
+      const nextErrors = { ...current };
+      delete nextErrors[field];
+      return nextErrors;
+    });
+  }
+
   async function submit(input: LoginInput) {
     const v = validateLogin(input);
     setErrors(v);
@@ -53,7 +65,7 @@ export function LoginPage() {
           placeholder="ban@vidu.com"
           value={form.email}
           error={errors.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
+          onChange={(e) => updateField('email', e.target.value)}
           autoFocus
         />
         <PasswordInput
@@ -62,7 +74,7 @@ export function LoginPage() {
           placeholder="••••••"
           value={form.password}
           error={errors.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
+          onChange={(e) => updateField('password', e.target.value)}
         />
         <p className="-mt-1 text-right text-sm">
           <Link to="/forgot-password" className="font-semibold text-brand-300 hover:underline">

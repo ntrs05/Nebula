@@ -94,7 +94,8 @@ export function GoogleSignIn({ onSuccess, onError, text = 'continue_with' }: Pro
         <span className="h-px flex-1 bg-white/10" />
       </div>
       <div className={busy ? 'pointer-events-none opacity-60' : ''}>
-        <div ref={holder} className="flex min-h-[44px] w-full justify-center" />
+        {/* Match the embedded document's color scheme so the browser keeps its canvas transparent. */}
+        <div ref={holder} className="flex min-h-[44px] w-full justify-center [&_iframe]:[color-scheme:light]" />
       </div>
     </div>
   );
