@@ -1,10 +1,10 @@
-import { http, uploadWithProgress } from '@/shared/http';
+import { http, tokenStore, uploadWithProgress } from '@/shared/http';
 import { wire } from '@/shared/realtime';
 import { fallbackAvatar } from '@/shared/assets';
 import type { AuthRepository } from '../application/ports';
-import type { AuthSession, LoginInput, ProfileInput, RegisterInput, User } from '../domain/User';
+import type { AuthSession, LoginInput, PendingRegistration, ProfileInput, RegisterInput, User, UserStatus } from '../domain/User';
 
-/** Dạng JSON backend Nebula trả về (xem LoginResponse / UserDto bên .NET). */
+/** Dạng JSON backend Nebula trả về (check LoginResponse / UserDto). */
 interface UserDto {
   id: string;
   email: string;
@@ -18,9 +18,14 @@ interface UserDto {
   phone?: string | null;
   hasPassword?: boolean;
   systemRole?: string;
+  preferredStatus?: string;
+  typingIndicatorEnabled?: boolean;
 }
+
+const STATUS_DTO = { online: 'Online', idle: 'Idle', dnd: 'DoNotDisturb' } as const;
 interface LoginResponse {
   accessToken: string;
+  refreshToken?: string;
   user: UserDto;
 }
 
@@ -36,24 +41,32 @@ export function toUser(dto: UserDto): User {
     bio: dto.bio ?? '',
     hasPassword: dto.hasPassword ?? true,
     isAdmin: dto.systemRole === 'Admin',
+    status: dto.preferredStatus === 'DoNotDisturb' ? 'dnd' : dto.preferredStatus === 'Idle' ? 'idle' : 'online',
+    typingIndicator: dto.typingIndicatorEnabled ?? true,
   };
 }
 
-const toSession = (r: LoginResponse): AuthSession => ({ token: r.accessToken, user: toUser(r.user) });
+const toSession = (r: LoginResponse): AuthSession => ({ token: r.accessToken, refreshToken: r.refreshToken, user: toUser(r.user) });
 
-/** Hiện thực AuthRepository bằng REST API của backend Nebula. */
+/** Hiện thực AuthRepository bằng REST API của backend. */
 export class HttpAuthRepository implements AuthRepository {
   async login(input: LoginInput): Promise<AuthSession> {
     return toSession(await http<LoginResponse>('/auth/login', { method: 'POST', body: input }));
   }
 
-  async register(input: Omit<RegisterInput, 'confirmPassword'>): Promise<AuthSession> {
-    return toSession(
-      await http<LoginResponse>('/auth/register', {
-        method: 'POST',
-        body: { email: input.email, displayName: input.displayName, password: input.password, avatarUrl: input.avatarUrl },
-      }),
-    );
+  register(input: Omit<RegisterInput, 'confirmPassword'>): Promise<PendingRegistration> {
+    return http<PendingRegistration>('/auth/register', {
+      method: 'POST',
+      body: { email: input.email, displayName: input.displayName, password: input.password, avatarUrl: input.avatarUrl },
+    });
+  }
+
+  async verifyRegistration(ticket: string, code: string): Promise<AuthSession> {
+    return toSession(await http<LoginResponse>('/auth/register/verify', { method: 'POST', body: { ticket, code } }));
+  }
+
+  resendRegistrationCode(ticket: string): Promise<void> {
+    return http<void>('/auth/register/resend', { method: 'POST', body: { ticket } });
   }
 
   async loginWithGoogle(idToken: string): Promise<AuthSession> {
@@ -65,7 +78,6 @@ export class HttpAuthRepository implements AuthRepository {
   }
 
   async updateProfile(input: ProfileInput): Promise<User> {
-    // PUT /users/me ghi đè TOÀN BỘ hồ sơ → lấy bản hiện tại để giữ nguyên ảnh bìa, số điện thoại.
     const current = await http<UserDto>('/users/me');
     const updated = await http<UserDto>('/users/me', {
       method: 'PUT',
@@ -83,8 +95,24 @@ export class HttpAuthRepository implements AuthRepository {
   async changePassword(input: { currentPassword: string; newPassword: string }): Promise<void> {
     await http('/users/me/password', {
       method: 'PUT',
-      body: { currentPassword: input.currentPassword || null, newPassword: input.newPassword },
+      body: { currentPassword: input.currentPassword || null, newPassword: input.newPassword, refreshToken: tokenStore.getRefresh() },
     });
+  }
+
+  setStatus(status: UserStatus): Promise<void> {
+    return http<void>('/users/me/status', { method: 'PUT', body: { status: STATUS_DTO[status] } });
+  }
+
+  async setTypingIndicator(enabled: boolean): Promise<void> {
+    await http('/users/me/settings', { method: 'PUT', body: { typingIndicatorEnabled: enabled } });
+  }
+
+  forgotPassword(email: string): Promise<void> {
+    return http<void>('/auth/forgot-password', { method: 'POST', body: { email } });
+  }
+
+  resetPassword(token: string, newPassword: string): Promise<void> {
+    return http<void>('/auth/reset-password', { method: 'POST', body: { token, newPassword } });
   }
 
   async uploadAvatar(file: File): Promise<string> {
@@ -93,11 +121,13 @@ export class HttpAuthRepository implements AuthRepository {
     return (await uploadWithProgress<{ url: string }>('/avatars', form)).url;
   }
 
-  /** JWT không có trạng thái phía server: đăng xuất chỉ cần xoá token ở client. */
-  async logout(): Promise<void> {}
+  /** Thu hồi refresh token ở server. Lỗi mạng thì vẫn đăng xuất ở client. */
+  async logout(): Promise<void> {
+    const refreshToken = tokenStore.getRefresh();
+    if (refreshToken) await http<void>('/auth/logout', { method: 'POST', body: { refreshToken } }).catch(() => {});
+  }
 }
 
-/** Sự kiện realtime về người dùng: đổi tên / ảnh, đổi trạng thái online. */
 export function registerAuthWire(): void {
   wire.onServerEvent<{ userId: string; displayName: string; username: string; avatarUrl: string | null }>(
     'ProfileChanged',

@@ -4,8 +4,10 @@ import { config } from '@/shared/config';
 import { toast } from '@/shared/event-bus';
 import { formatBytes } from '@/shared/lib';
 import { Avatar, IconButton } from '@/shared/ui';
+import type { MentionCandidate } from '../domain/mentions';
 import type { PendingFile } from '../domain/models';
 import { MAX_FILES_PER_MESSAGE, type MessagePermissions } from '../domain/rules';
+import { useChatStore } from '../application/chatStore';
 import { Composer, toPendingFiles } from './Composer';
 import { MessageList } from './MessageList';
 import { PinnedButton } from './PinnedPanel';
@@ -28,10 +30,13 @@ interface Props {
   permissions?: MessagePermissions;
   /** Có giá trị → không cho nhắn tin và hiện lý do thay cho ô soạn tin (vd: đã hủy kết bạn). */
   disabledReason?: string;
+  /** Những người trong hội thoại: dùng cho gợi ý @nhắc tên và bộ lọc tìm kiếm. */
+  people?: MentionCandidate[];
 }
 
-export function ChatView({ channel, headerActions, membersOpen, onToggleMembers, onOpenSidebar, variant = 'channel', peerAvatarUrl, disabledReason, permissions }: Props) {
+export function ChatView({ channel, headerActions, membersOpen, onToggleMembers, onOpenSidebar, variant = 'channel', peerAvatarUrl, disabledReason, permissions, people }: Props) {
   const direct = variant === 'direct';
+  const meId = useChatStore((s) => s.me?.id);
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [dragging, setDragging] = useState(false);
 
@@ -100,7 +105,7 @@ export function ChatView({ channel, headerActions, membersOpen, onToggleMembers,
             </IconButton>
           )}
           <div className="hidden sm:block">
-            <SearchBox channelId={channel.id} />
+            <SearchBox channelId={channel.id} people={people} />
           </div>
         </div>
       </header>
@@ -121,6 +126,7 @@ export function ChatView({ channel, headerActions, membersOpen, onToggleMembers,
           files={files}
           onFilesChange={setFiles}
           onAddFiles={addFiles}
+          mentionCandidates={people?.filter((p) => p.id !== meId)}
         />
       )}
 

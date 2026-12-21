@@ -12,6 +12,14 @@ const PAGE = 30;
  * đánh dấu đã đọc (từng cái / tất cả / khi mở đúng cuộc trò chuyện đó).
  */
 export class NotificationService {
+  getMentionsOnly(): Promise<boolean> {
+    return this.repo.getMentionsOnly();
+  }
+
+  setMentionsOnly(value: boolean): Promise<void> {
+    return this.repo.setMentionsOnly(value);
+  }
+
   constructor(
     private readonly repo: NotificationRepository,
     private readonly bus: AppEventBus,

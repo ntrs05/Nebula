@@ -1,5 +1,44 @@
 import type { UserProfile } from '@/shared/types';
-import type { Channel, CreateChannelInput, CreateServerInput, Invitation, Member, Server, ServerSettings } from '../domain/models';
+import type {
+  BanEntry,
+  Category,
+  Channel,
+  CreateChannelInput,
+  CreateServerInput,
+  Invitation,
+  JoinRequest,
+  Member,
+  PendingRequest,
+  Role,
+  Server,
+  ServerSettings,
+  UpdateServerInput,
+} from '../domain/models';
+
+export interface UpdateChannelInput {
+  name: string;
+  topic: string;
+}
+
+export interface ServerAdminRepository {
+  updateServer(serverId: string, input: UpdateServerInput): Promise<void>;
+  deleteServer(serverId: string): Promise<void>;
+  kick(serverId: string, userId: string): Promise<void>;
+  ban(serverId: string, userId: string, reason: string): Promise<void>;
+  unban(serverId: string, userId: string): Promise<void>;
+  listBans(serverId: string): Promise<BanEntry[]>;
+  setRole(serverId: string, userId: string, role: Exclude<Role, 'owner'>): Promise<void>;
+  transferOwner(serverId: string, userId: string): Promise<void>;
+  updateChannel(channelId: string, input: UpdateChannelInput): Promise<Channel>;
+  deleteChannel(channelId: string): Promise<void>;
+  createCategory(serverId: string, name: string): Promise<void>;
+  deleteCategory(categoryId: string): Promise<void>;
+  requestToJoin(serverId: string): Promise<void>;
+  listJoinRequests(serverId: string): Promise<JoinRequest[]>;
+  listMyRequests(): Promise<PendingRequest[]>;
+  respondRequest(requestId: string, accept: boolean): Promise<void>;
+  cancelRequest(requestId: string): Promise<void>;
+}
 
 export interface ServerRepository {
   listMine(): Promise<Server[]>;
@@ -7,28 +46,26 @@ export interface ServerRepository {
   create(input: CreateServerInput): Promise<Server>;
   joinByInvite(code: string): Promise<Server>;
   join(serverId: string): Promise<Server>;
-  /** Rời khỏi server (chủ server phải giao quyền trước, server từ chối nếu không). */
   leave(serverId: string): Promise<void>;
   listChannels(serverId: string): Promise<Channel[]>;
+  /** Category của lần listChannels gần nhất. */
+  listCategories(serverId: string): Category[];
   createChannel(serverId: string, input: CreateChannelInput): Promise<Channel>;
-  /** Đổi kênh sang riêng tư / công khai (chỉ chủ server). */
   setChannelPrivacy(channel: Channel, isPrivate: boolean): Promise<Channel>;
-  /** Người được vào một kênh riêng tư (chỉ chủ server xem được). */
   listChannelMembers(channelId: string): Promise<UserProfile[]>;
   addChannelMember(channelId: string, userId: string): Promise<void>;
   removeChannelMember(channelId: string, userId: string): Promise<void>;
   listMembers(serverId: string): Promise<Member[]>;
-  /** Mời một người (thường là bạn bè) vào server; họ phải tự đồng ý. */
   invite(serverId: string, userId: string): Promise<void>;
-  /** Lời mời vào server đang chờ mình trả lời. */
   listInvitations(): Promise<Invitation[]>;
   respondInvitation(invitationId: string, accept: boolean): Promise<void>;
+  /** Số tin chưa đọc đang lưu trên server (để còn đúng sau khi tải lại trang). */
+  listUnread(): Promise<Array<{ channelId: string; serverId: string; count: number; mentions: number }>>;
 }
 
 /** Cài đặt thông báo / tắt âm của TỪNG server, lưu theo người dùng. */
 export interface ServerSettingsRepository {
   list(): Promise<Record<string, ServerSettings>>;
   save(serverId: string, settings: ServerSettings): Promise<void>;
-  /** Về mặc định (xóa dòng cài đặt). */
   reset(serverId: string): Promise<void>;
 }

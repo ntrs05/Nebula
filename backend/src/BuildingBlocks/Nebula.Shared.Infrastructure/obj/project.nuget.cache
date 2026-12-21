@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "dgSpecHash": "24RWkkgC98A=",
+  "success": true,
+  "projectFilePath": "D:\\Dev\\Web\\ChatWithAI\\backend\\src\\BuildingBlocks\\Nebula.Shared.Infrastructure\\Nebula.Shared.Infrastructure.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Nitrous\\.nuget\\packages\\microsoft.entityframeworkcore\\9.0.0\\microsoft.entityframeworkcore.9.0.0.nupkg.sha512",
+    "C:\\Users\\Nitrous\\.nuget\\packages\\microsoft.entityframeworkcore.abstractions\\9.0.0\\microsoft.entityframeworkcore.abstractions.9.0.0.nupkg.sha512",
+    "C:\\Users\\Nitrous\\.nuget\\packages\\microsoft.entityframeworkcore.analyzers\\9.0.0\\microsoft.entityframeworkcore.analyzers.9.0.0.nupkg.sha512",
+    "C:\\Users\\Nitrous\\.nuget\\packages\\microsoft.entityframeworkcore.relational\\9.0.0\\microsoft.entityframeworkcore.relational.9.0.0.nupkg.sha512",
+    "C:\\Users\\Nitrous\\.nuget\\packages\\mysqlconnector\\2.4.0\\mysqlconnector.2.4.0.nupkg.sha512",
+    "C:\\Users\\Nitrous\\.nuget\\packages\\pomelo.entityframeworkcore.mysql\\9.0.0\\pomelo.entityframeworkcore.mysql.9.0.0.nupkg.sha512"
+  ],
+  "logs": [
+    {
+      "code": "NU1902",
+      "level": "Warning",
+      "message": "Package 'MySqlConnector' 2.4.0 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-473q-m89c-ghf8",
+      "projectPath": "D:\\Dev\\Web\\ChatWithAI\\backend\\src\\BuildingBlocks\\Nebula.Shared.Infrastructure\\Nebula.Shared.Infrastructure.csproj",
+      "warningLevel": 1,
+      "filePath": "D:\\Dev\\Web\\ChatWithAI\\backend\\src\\BuildingBlocks\\Nebula.Shared.Infrastructure\\Nebula.Shared.Infrastructure.csproj",
+      "libraryId": "MySqlConnector",
+      "targetGraphs": [
+        "net10.0"
+      ]
+    }
+  ]
+}

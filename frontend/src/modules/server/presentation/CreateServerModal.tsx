@@ -55,7 +55,7 @@ export function CreateServerModal({ open, onClose, initialTab = 'create' }: { op
       title={tab === 'create' ? 'Tạo server của bạn' : 'Tham gia một server'}
       description={
         tab === 'create'
-          ? 'Server là nơi bạn và bạn bè cùng trò chuyện. Bạn sẽ là quản trị viên của server này.'
+          ? 'Server là nơi bạn và bạn bè cùng trò chuyện. Bạn sẽ là chủ server này.'
           : 'Nhập mã mời mà bạn bè đã gửi cho bạn (ví dụ: KTPM2026).'
       }
     >

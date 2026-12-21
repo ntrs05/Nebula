@@ -3,17 +3,19 @@ import type { UserProfile } from '@/shared/types';
 export interface User extends UserProfile {
   email: string;
   createdAt: string;
-  /** ID công khai 4 chữ số "0000"–"9999" (như Discord: Tên#0042). Người khác cần biết cả TÊN lẫn ID này mới kết bạn với bạn được. */
   userCode: string;
   bio: string;
-  /** false = tài khoản chỉ đăng nhập bằng Google, chưa đặt mật khẩu. */
   hasPassword: boolean;
-  /** Admin hệ thống: thấy trang Quản trị. Quyền thật vẫn do backend kiểm tra ở mỗi API. */
   isAdmin: boolean;
+  status: UserStatus;
+  typingIndicator: boolean;
 }
+
+export type UserStatus = 'online' | 'idle' | 'dnd';
 
 export interface AuthSession {
   token: string;
+  refreshToken?: string;
   user: User;
 }
 
@@ -28,6 +30,13 @@ export interface RegisterInput {
   password: string;
   confirmPassword: string;
   avatarUrl: string;
+}
+
+/** Đăng ký đang chờ nhập mã OTP đã gửi tới email. */
+export interface PendingRegistration {
+  ticket: string;
+  email: string;
+  resendAfterSeconds: number;
 }
 
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
@@ -54,18 +63,13 @@ export function validateRegister(input: RegisterInput): FieldErrors<RegisterInpu
 
 export const hasErrors = (e: object) => Object.keys(e).length > 0;
 
-/* ---------- ID công khai ---------- */
-
-/** "0042" → "#0042" cho dễ nhận ra là ID. */
 export const formatUserCode = (code: string) => (code ? `#${code}` : '');
 
-/** Lấy ID từ chuỗi người dùng gõ ("0042", "#0042", "42", "# 42"): 1–4 chữ số (0–9999), tự đệm số 0 cho đủ 4. Ngoài ra → null. */
 export function parseUserCode(input: string): string | null {
   const digits = input.replace(/\D/g, '');
   return digits.length >= 1 && digits.length <= 4 ? digits.padStart(4, '0') : null;
 }
 
-/* ---------- Hồ sơ & mật khẩu (trang Cài đặt) ---------- */
 
 export interface ProfileInput {
   displayName: string;
@@ -87,7 +91,6 @@ export function validateProfile(input: ProfileInput): FieldErrors<ProfileInput> 
   return errors;
 }
 
-/** `hasPassword` = false: tài khoản Google chưa có mật khẩu → không cần nhập mật khẩu hiện tại. */
 export function validatePasswordChange(input: PasswordChangeInput, hasPassword: boolean): FieldErrors<PasswordChangeInput> {
   const errors: FieldErrors<PasswordChangeInput> = {};
   if (hasPassword && !input.currentPassword) errors.currentPassword = 'Vui lòng nhập mật khẩu hiện tại';

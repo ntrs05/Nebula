@@ -4,7 +4,7 @@ Frontend cho đồ án **Hệ thống Chat & Voice** (lấy cảm hứng từ Di
 Xây dựng bằng **React 18 + TypeScript + Vite + Tailwind CSS + Zustand**, áp dụng 3 mẫu kiến trúc:
 
 1. **Layered Architecture** — mỗi module chia tầng Presentation / Application / Domain / Infrastructure
-2. **Modular Monolith** — 8 module độc lập trong một ứng dụng: `auth`, `server`, `chat`, `voice`, `ai`, `friends`, `direct`, `notifications`
+2. **Modular Monolith** — 9 module độc lập trong một ứng dụng: `auth`, `server`, `chat`, `voice`, `ai`, `friends`, `direct`, `notifications`, `admin`
 3. **Pub-Sub** — module giao tiếp qua Event Bus; sự kiện realtime từ mạng cũng đổ vào cùng bus
 
 ---
@@ -23,7 +23,7 @@ Các lệnh khác:
 
 ```bash
 npm run build        # kiểm tra kiểu + build production
-npm test             # 18 unit test (Event Bus, quy tắc domain, ...)
+npm test             # unit test (Event Bus, quy tắc domain, service, giao diện...)
 npm run check:arch   # kiểm tra tự động quy tắc Layered + Modular Monolith
 ```
 
@@ -39,10 +39,10 @@ npm run check:arch   # kiểm tra tự động quy tắc Layered + Modular Monol
 | UC04 Gửi / Nhận tin nhắn Text | User | `chat` | `ChatService.send()`, `Composer.tsx`, sự kiện `chat.message.created` |
 | UC05 Xem lịch sử tin nhắn | User | `chat` | `ChatService.loadOlder()`, `MessageList.tsx`, `SearchBox.tsx` |
 | UC06 Tải lên File / Hình ảnh | User | `chat` | `FileStorage` port, `AttachmentView.tsx`, kéo-thả / dán ảnh |
-| UC07 Tham gia / Rời kênh Voice | User | `voice` | `VoiceService.join()/leave()`, `WebRtcMesh.ts`, `VoiceRoomView.tsx` |
+| UC07 Tham gia / Rời kênh Voice | User | `voice` | `VoiceService.join()/leave()`, `LiveKitMesh.ts` (tự chuyển sang `WebRtcMesh.ts` khi không dùng được LiveKit), `VoiceRoomView.tsx` |
 | UC08 Bật / Tắt Micro | User | `voice` | `VoiceService.toggleMute()`, `VoiceControls` |
 | UC09 Tóm tắt tin nhắn bằng AI | User → **AI Service** | `ai` | `AiService.ts`, `AiGateway` port, `SummaryPanel.tsx` |
-| Kết bạn (tìm người, gửi / chấp nhận / từ chối lời mời, hủy kết bạn) | User | `friends` | `FriendService.ts`, `FriendsView.tsx` (chỉ có khi dùng backend thật) |
+| Kết bạn (tìm người, gửi / chấp nhận / từ chối lời mời, hủy kết bạn) | User | `friends` | `FriendService.ts`, `FriendsView.tsx` |
 | Chuột phải vào server: Đánh dấu đã đọc · Mời vào máy chủ · Tắt âm · Cài đặt thông báo · Rời khỏi máy chủ | User | `server` | `ServerContextMenu.tsx`, `ServerService.ts`, `shared/ui/ContextMenu.tsx` |
 
 Quan hệ **Admin kế thừa User** (mũi tên nét đứt trong sơ đồ) được hiện thực bằng vai trò thành viên của server:
@@ -87,7 +87,8 @@ src/
 │   ├── ai/         UC09
 │   ├── friends/    Bạn bè (danh sách, lời mời, kết bạn bằng tên + ID)
 │   ├── direct/     Chat 1-1 giữa bạn bè
-│   └── notifications/  Hộp thư thông báo (chuông)
+│   ├── notifications/  Hộp thư thông báo (chuông)
+│   └── admin/      Trang quản trị hệ thống (người dùng, server, nhật ký)
 ├── shared/         Shared kernel: EventBus, RealtimeHub, HTTP client, UI kit, kiểu UserProfile
 ```
 
@@ -140,16 +141,16 @@ Composer ─► ChatService.send()
 
 ## 4. Kết nối backend thật
 
-Backend là **Nebula** (`../../Nebula`, ASP.NET Core + MySQL). Chạy theo thứ tự:
+Backend là **Nebula** (`../backend`, ASP.NET Core + MySQL). Chạy theo thứ tự:
 
 ```powershell
 # 1) Backend (cổng 5000)
-cd ..\..\Nebula
+cd backend
 docker compose up -d --build
 curl http://localhost:5000/health
 
 # 2) Frontend
-cd ..\discord_screenshots\frontend
+cd ..\frontend
 copy .env.example .env      # rồi điền VITE_GOOGLE_CLIENT_ID nếu muốn dùng nút Google
 npm install
 npm run dev                 # http://localhost:5173
@@ -158,7 +159,9 @@ npm run dev                 # http://localhost:5173
 Vite dev server **chuyển tiếp** `/api` (REST) và `/hubs` (WebSocket SignalR) sang
 `VITE_BACKEND_URL` (mặc định `http://localhost:5000`), nên trình duyệt chỉ nói chuyện với `:5173` — không cần CORS.
 
-**Đăng nhập:** form email + mật khẩu (`/api/auth/login`, `/api/auth/register`) và nút **Tiếp tục với Google**
+**Đăng ký** nhập Gmail rồi xác minh bằng mã OTP; đăng nhập Google lần đầu thì đặt thêm mật khẩu (`/set-password`).
+
+**Đăng nhập:** form email + mật khẩu (`/api/auth/login`) và nút **Tiếp tục với Google**
 (`/api/auth/google`, backend tự xác minh ID token). Nút Google chỉ hiện khi có `VITE_GOOGLE_CLIENT_ID`; client ID phải
 trùng `GOOGLE_CLIENT_ID` của backend và `http://localhost:5173` phải nằm trong *Authorized JavaScript origins* ở Google Cloud.
 
@@ -208,7 +211,9 @@ npx vitest run src/integration
 ```
 
 Chạy chính code hạ tầng của frontend (đăng ký → nhóm → kênh → tin nhắn → typing → upload → voice → AI → bị kick) với hai
-người dùng và hai kết nối SignalR. Mặc định bị bỏ qua khi không đặt `VITE_NEBULA_TEST_URL`.
+người dùng và hai kết nối SignalR. `nebula-features.integration.test.ts` kiểm tra bảo mật và quản lý server qua API; phần admin
+cần thêm `VITE_NEBULA_ADMIN_EMAIL` / `VITE_NEBULA_ADMIN_PASSWORD`. Nên đặt `RATE_LIMIT_AUTH` lớn khi chạy test.
+Mặc định bị bỏ qua khi không đặt `VITE_NEBULA_TEST_URL`.
 
 ---
 
@@ -219,6 +224,14 @@ người dùng và hai kết nối SignalR. Mặc định bị bỏ qua khi khô
 - Nguồn hình ảnh & giấy phép: xem [CREDITS.md](CREDITS.md).
 
 ---
+
+## Quản lý server, nhắc tên, cài đặt
+
+- **Cài đặt server** (menu tên server hoặc chuột phải vào biểu tượng): tổng quan, thành viên, bị cấm, yêu cầu vào. Nút ⋮ cạnh thành viên để phong / hạ quyền, chuyển chủ, xóa, cấm.
+- **Kênh:** biểu tượng bánh răng khi rê chuột để đổi tên, chủ đề, quyền truy cập, xóa. Category tạo từ menu tên server.
+- **@nhắc tên:** gõ `@` rồi chọn. **Trả lời:** nút ↩ trên tin nhắn. **Tìm kiếm:** nút lọc theo người gửi và ngày.
+- **Chat 1-1:** chuột phải để ẩn hoặc xóa lịch sử phía mình.
+- **Cài đặt người dùng:** trạng thái, thông báo, tệp đã tải lên. Admin có thêm tab bật / tắt quyền tạo server.
 
 ## 6. Bạn bè, mời vào server, tắt âm — dùng thế nào
 

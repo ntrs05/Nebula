@@ -14,10 +14,21 @@
     </PackageReference>
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include='../../Modules/Messaging/Nebula.Messaging/Nebula.Messaging.csproj' />
+    <ProjectReference Include='../../Modules/Notifications/Nebula.Notifications/Nebula.Notifications.csproj' />
+    <ProjectReference Include='../../Modules/Audit/Nebula.Audit/Nebula.Audit.csproj' />
+    <ProjectReference Include='../../Modules/Ai/Nebula.Ai/Nebula.Ai.csproj' />
+  </ItemGroup>
+
   <!-- Host tham chiếu mọi module để lắp ráp. Module không được tham chiếu ngược lại Host. -->
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\Nebula.Shared.Contracts\Nebula.Shared.Contracts.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Nebula.Shared.Infrastructure\Nebula.Shared.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\Nebula.Identity\Nebula.Identity.csproj" />
+    <ProjectReference Include="..\..\Modules\Organization\Nebula.Organization\Nebula.Organization.csproj" />
+    <ProjectReference Include="..\..\Modules\Media\Nebula.Media\Nebula.Media.csproj" />
+    <ProjectReference Include="..\..\Modules\Friends\Nebula.Friends\Nebula.Friends.csproj" />
   </ItemGroup>
 
 </Project>

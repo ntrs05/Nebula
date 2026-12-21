@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AdminPage } from '@/modules/admin';
-import { IdentityBadge, LoginPage, RegisterPage, useAuthStore } from '@/modules/auth';
+import { ForgotPasswordPage, IdentityBadge, LoginPage, RegisterPage, ResetPasswordPage, SetPasswordPage, useAuthStore } from '@/modules/auth';
 import { DirectPage, MessageButton, useDirectStore } from '@/modules/direct';
 import { NotificationsView, type AppNotification } from '@/modules/notifications';
 import { FriendsView } from '@/modules/friends';
@@ -73,6 +73,9 @@ export function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
         <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
+        <Route path="/forgot-password" element={<GuestOnly><ForgotPasswordPage /></GuestOnly>} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/set-password" element={<RequireAuth><SetPasswordPage /></RequireAuth>} />
         <Route path="/app" element={<RequireAuth><AppShell /></RequireAuth>}>
           <Route index element={<HomePage />} />
           <Route path="friends" element={<FriendsRoute />} />

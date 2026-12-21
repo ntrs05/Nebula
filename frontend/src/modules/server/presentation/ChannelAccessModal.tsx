@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react';
-import { Lock, UserMinus, UserPlus } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Lock, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { toast } from '@/shared/event-bus';
 import { errorMessage } from '@/shared/http';
-import { Avatar, Button, Modal } from '@/shared/ui';
+import { Avatar, Button, Input, Modal } from '@/shared/ui';
 import type { UserProfile } from '@/shared/types';
 import { useServerStore } from '../application/serverStore';
 import type { Channel } from '../domain/models';
-import { serverService } from '../module';
+import { serverAdminService, serverService } from '../module';
 
 interface Props {
   channel: Channel;
   onClose: () => void;
 }
 
-/** Chủ server: đổi kênh sang riêng tư / công khai và chọn ai được vào kênh riêng tư. */
+/** Cài đặt một kênh: tên, chủ đề, quyền truy cập, xóa. */
 export function ChannelAccessModal({ channel, onClose }: Props) {
   const members = useServerStore((s) => s.members[channel.serverId]) ?? [];
   const meId = useServerStore((s) => s.meId);
@@ -21,6 +21,14 @@ export function ChannelAccessModal({ channel, onClose }: Props) {
   const isPrivate = current.isPrivate ?? false;
   const [allowed, setAllowed] = useState<UserProfile[]>([]);
   const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(channel.name);
+  const [topic, setTopic] = useState(channel.topic);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    void run(() => serverAdminService().updateChannel(current, { name, topic }));
+  };
 
   useEffect(() => {
     if (!isPrivate) return setAllowed([]);
@@ -45,8 +53,15 @@ export function ChannelAccessModal({ channel, onClose }: Props) {
   const candidates = members.filter((m) => !allowedIds.has(m.user.id));
 
   return (
-    <Modal open onClose={onClose} title={`Quyền truy cập #${channel.name}`}>
-      <div className="space-y-4">
+    <Modal open onClose={onClose} title={`Cài đặt kênh #${current.name}`}>
+      <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+        <form onSubmit={save} className="space-y-3">
+          <Input label="Tên kênh" value={name} onChange={(e) => setName(e.target.value)} />
+          {current.type === 'text' && <Input label="Chủ đề" value={topic} maxLength={120} onChange={(e) => setTopic(e.target.value)} />}
+          <Button type="submit" size="sm" loading={busy} disabled={name === current.name && topic === current.topic}>
+            Lưu
+          </Button>
+        </form>
         <label className="flex items-center gap-3 rounded-xl border border-ink-600 bg-ink-900/50 p-3">
           <Lock size={20} className="text-slate-300" />
           <span className="flex-1">
@@ -123,8 +138,33 @@ export function ChannelAccessModal({ channel, onClose }: Props) {
             </section>
           </>
         )}
-        <div className="flex justify-end">
-          <Button variant="ghost" onClick={onClose}>
+        <div className="flex items-center gap-2 border-t border-white/5 pt-4">
+          {confirmDelete ? (
+            <>
+              <span className="text-sm text-rose-200">Xóa kênh và toàn bộ tin nhắn?</span>
+              <Button
+                size="sm"
+                variant="danger"
+                loading={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await serverAdminService().deleteChannel(current);
+                    onClose();
+                  })
+                }
+              >
+                Xóa hẳn
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
+                Không
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" variant="ghost" icon={<Trash2 size={15} />} className="text-rose-300" onClick={() => setConfirmDelete(true)}>
+              Xóa kênh
+            </Button>
+          )}
+          <Button variant="ghost" className="ml-auto" onClick={onClose}>
             Đóng
           </Button>
         </div>

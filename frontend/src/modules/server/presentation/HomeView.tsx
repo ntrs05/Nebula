@@ -6,7 +6,7 @@ import { useServerStore } from '../application/serverStore';
 import { CreateServerModal } from './CreateServerModal';
 import { InvitationsPanel } from './InvitationsPanel';
 
-/** Trang chủ trong ứng dụng: lối tắt Tạo / Tham gia / Khám phá server. */
+/** Trang chủ trong ứng dụng */
 export function HomeView({ displayName }: { displayName: string }) {
   const navigate = useNavigate();
   const servers = useServerStore((s) => s.servers);

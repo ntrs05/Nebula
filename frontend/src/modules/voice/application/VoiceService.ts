@@ -48,6 +48,13 @@ export class VoiceService {
     bus.subscribe('auth.profileUpdated', ({ user }) => useVoiceStore.setState({ me: user }));
     bus.subscribe('auth.loggingOut', () => void this.leave());
     bus.subscribe('auth.loggedOut', () => resetVoiceStore());
+    // kênh bị xóa / mất quyền, hoặc bị đưa ra khỏi server → rời phòng thoại
+    bus.subscribe('channel.removed', ({ channelId }) => {
+      if (useVoiceStore.getState().channel?.id === channelId) void this.leave();
+    });
+    bus.subscribe('server.removed', ({ serverId }) => {
+      if (useVoiceStore.getState().channel?.serverId === serverId) void this.leave();
+    });
     bus.subscribe('server.listLoaded', ({ serverIds }) => serverIds.forEach((id) => void this.loadServer(id)));
     bus.subscribe('server.joined', ({ server }) => void this.loadServer(server.id));
     // Pub-Sub: module Server không biết gì về Voice — chỉ phát 'channel.selected'

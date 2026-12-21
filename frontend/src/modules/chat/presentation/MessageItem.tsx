@@ -1,11 +1,13 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Pencil, Pin, PinOff, RotateCw, SmilePlus, Trash2 } from 'lucide-react';
+import { AlertCircle, CornerUpLeft, Pencil, Pin, PinOff, RotateCw, SmilePlus, Trash2 } from 'lucide-react';
 import { toast } from '@/shared/event-bus';
 import { errorMessage } from '@/shared/http';
 import { cn, formatDateTime, formatTime } from '@/shared/lib';
 import { Avatar, Button, IconButton, Modal } from '@/shared/ui';
 import type { Message } from '../domain/models';
-import { QUICK_EMOJIS, hasReacted, messageActions, stripMentions, validateEdit, type MessagePermissions } from '../domain/rules';
+import { decodeMentions, encodeMentions } from '../domain/mentions';
+import { QUICK_EMOJIS, hasReacted, messageActions, validateEdit, type MessagePermissions } from '../domain/rules';
+import { jumpToMessage } from './jumpToMessage';
 import { chatService } from '../module';
 import { AttachmentView } from './AttachmentView';
 import { MessageContent } from './MessageContent';
@@ -52,17 +54,18 @@ function EmojiPicker({ onPick, onClose, align = 'right' }: { onPick: (emoji: str
 
 /** Ô sửa tin tại chỗ: Enter lưu, Shift+Enter xuống dòng, Esc hủy. */
 function Editor({ message, onDone }: { message: Message; onDone: () => void }) {
-  const [text, setText] = useState(message.content);
+  const original = decodeMentions(message.content, message.mentions);
+  const [text, setText] = useState(original);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    if (text.trim() === message.content.trim()) return onDone();
+    if (text.trim() === original.trim()) return onDone();
     const invalid = validateEdit(text);
     if (invalid) return setError(invalid);
     setSaving(true);
     try {
-      await chatService().edit(message, text);
+      await chatService().edit(message, encodeMentions(text, message.mentions ?? []));
       onDone();
     } catch (err) {
       setError(errorMessage(err, 'Không sửa được tin nhắn'));
@@ -127,7 +130,7 @@ export const MessageItem = memo(function MessageItem({ message, showHeader, isMi
         message.pinned && 'bg-amber-300/[0.04]',
       )}
     >
-      <div className="w-10 shrink-0">
+      <div className={cn('w-10 shrink-0', message.replyTo && 'pt-5')}>
         {showHeader ? (
           <Avatar src={message.author.avatarUrl} name={message.author.displayName} size={40} />
         ) : (
@@ -135,6 +138,17 @@ export const MessageItem = memo(function MessageItem({ message, showHeader, isMi
         )}
       </div>
       <div className="min-w-0 flex-1">
+        {message.replyTo && (
+          <button
+            type="button"
+            onClick={() => void jumpToMessage(message.channelId, message.replyTo!.id)}
+            className="mb-0.5 flex max-w-full items-center gap-1.5 text-xs text-muted hover:text-slate-200"
+          >
+            <CornerUpLeft size={12} className="shrink-0" />
+            <b className="shrink-0 font-semibold">{message.replyTo.authorName}</b>
+            <span className="truncate">{message.replyTo.deleted ? 'Tin nhắn đã bị xóa' : message.replyTo.content || '📎 Tệp đính kèm'}</span>
+          </button>
+        )}
         {showHeader && (
           <div className="flex items-baseline gap-2">
             <span className={cn('font-semibold', isMine ? 'text-brand-300' : 'text-white')}>{message.author.displayName}</span>
@@ -157,7 +171,7 @@ export const MessageItem = memo(function MessageItem({ message, showHeader, isMi
           <>
             {message.content && (
               <div className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-slate-200">
-                <MessageContent text={message.content} />
+                <MessageContent text={message.content} mentions={message.mentions} />
                 {message.editedAt && (
                   <span className="ml-1.5 select-none text-[11px] text-muted" title={`Đã chỉnh sửa ${formatDateTime(message.editedAt)}`}>
                     (đã chỉnh sửa)
@@ -235,6 +249,11 @@ export const MessageItem = memo(function MessageItem({ message, showHeader, isMi
               )}
             </div>
           )}
+          {!message.deleted && !message.status && (
+            <IconButton label="Trả lời" onClick={() => chatService().setReplyingTo(message.channelId, message)}>
+              <CornerUpLeft size={16} />
+            </IconButton>
+          )}
           {can.edit && (
             <IconButton label="Sửa tin nhắn" onClick={() => setEditing(true)}>
               <Pencil size={16} />
@@ -285,7 +304,7 @@ export const MessageItem = memo(function MessageItem({ message, showHeader, isMi
       >
         <div className="max-h-32 overflow-y-auto rounded-xl border border-white/5 bg-ink-950/60 px-3 py-2 text-sm text-slate-300">
           <b className="text-white">{message.author.displayName}</b>
-          <p className="mt-0.5 whitespace-pre-wrap break-words">{stripMentions(message.content) || '(tệp đính kèm)'}</p>
+          <p className="mt-0.5 whitespace-pre-wrap break-words">{decodeMentions(message.content, message.mentions) || '(tệp đính kèm)'}</p>
         </div>
       </Modal>
     </div>

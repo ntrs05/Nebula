@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { ScrollText, Server, ShieldCheck, Users } from 'lucide-react';
+import { ScrollText, Server, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react';
 import { cn } from '@/shared/lib';
 import { AuditTab } from './AuditTab';
 import { ServersTab } from './ServersTab';
+import { SettingsTab } from './SettingsTab';
 import { UsersTab } from './UsersTab';
 
 const TABS = [
   { id: 'users', label: 'Người dùng', icon: Users },
   { id: 'servers', label: 'Server', icon: Server },
   { id: 'audit', label: 'Nhật ký', icon: ScrollText },
+  { id: 'settings', label: 'Cài đặt', icon: SlidersHorizontal },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -42,6 +44,7 @@ export function AdminPage() {
         {tab === 'users' && <UsersTab />}
         {tab === 'servers' && <ServersTab />}
         {tab === 'audit' && <AuditTab />}
+        {tab === 'settings' && <SettingsTab />}
       </div>
     </div>
   );

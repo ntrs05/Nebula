@@ -1,18 +1,16 @@
 import type { ChannelType, CreateChannelInput, CreateServerInput, NotifyLevel, Role, ServerSettings } from './models';
 
-/**
- * Quy tắc phân quyền trong một server (giống Discord, backend là nơi kiểm tra cuối cùng):
- *  - Chủ server (owner): toàn quyền, kể cả tạo kênh (UC03).
- *  - Quản trị viên (moderator): ghim / xóa tin của người khác.
- *  - Thành viên: nhắn tin, mời bạn bè.
- */
 export const permissions = {
   canCreateChannel: (role: Role | undefined) => role === 'owner',
   canModerate: (role: Role | undefined) => role === 'owner' || role === 'moderator',
   canInvite: (role: Role | undefined) => role !== undefined,
+  canManageServer: (role: Role | undefined) => role === 'owner',
+  canManageMembers: (role: Role | undefined) => role === 'owner' || role === 'moderator',
+  /** Xóa / cấm: chủ server với mọi người khác; quản trị viên chỉ với thành viên thường. */
+  canRemoveMember: (actor: Role | undefined, target: Role) =>
+    (actor === 'owner' && target !== 'owner') || (actor === 'moderator' && target === 'member'),
 };
 
-/** Tên kênh text: chữ thường, khoảng trắng → "-" (giữ dấu tiếng Việt). Kênh voice giữ nguyên. */
 export function normalizeChannelName(name: string, type: ChannelType): string {
   const trimmed = name.trim().replace(/\s+/g, ' ');
   if (type === 'voice') return trimmed;
@@ -46,7 +44,6 @@ export function normalizeInviteCode(code: string): string {
 /* ---------- Cài đặt thông báo / tắt âm theo server ---------- */
 export const defaultSettings: ServerSettings = { level: 'all', mutedUntil: null };
 
-/** "Cho đến khi tôi bật lại" = một thời điểm rất xa. */
 export const MUTE_FOREVER = '2099-12-31T00:00:00.000Z';
 
 export const MUTE_OPTIONS: Array<{ id: string; label: string; minutes: number | 'forever' }> = [
@@ -71,7 +68,6 @@ export const isMuted = (s: ServerSettings | undefined, now = Date.now()): boolea
 export const muteUntil = (minutes: number | 'forever', now = Date.now()): string =>
   minutes === 'forever' ? MUTE_FOREVER : new Date(now + minutes * 60_000).toISOString();
 
-/** "đến 14:30" / "đến 14:30 ngày 22/10" / "cho đến khi bạn bật lại". */
 export function describeMute(s: ServerSettings | undefined, now = Date.now()): string {
   if (!isMuted(s, now) || !s?.mutedUntil) return '';
   const d = new Date(s.mutedUntil);
@@ -80,13 +76,10 @@ export function describeMute(s: ServerSettings | undefined, now = Date.now()): s
   return new Date(now).toDateString() === d.toDateString() ? `đến ${time}` : `đến ${time} ngày ${d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}`;
 }
 
-/** Mặc định (không khác gì chưa đặt) thì không cần lưu dòng riêng trên server. */
 export const isDefaultSettings = (s: ServerSettings) => s.level === 'all' && !s.mutedUntil;
 
-/** Quy ước nhắc tên trong nội dung tin nhắn của backend: <@idNgườiDùng>. */
 export const isMentioned = (content: string, userId: string | null) => !!userId && content.includes(`<@${userId}>`);
 
-/** Có tính tin này vào số "chưa đọc" của server không. Được @nhắc tên vẫn tính khi chỉ tắt âm (như Discord). */
 export function shouldCountUnread(s: ServerSettings | undefined, mentioned: boolean, now = Date.now()): boolean {
   if (s?.level === 'nothing') return false;
   if (isMuted(s, now) && !mentioned) return false;

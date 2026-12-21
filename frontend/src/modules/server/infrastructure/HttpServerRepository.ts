@@ -9,6 +9,7 @@ import {
   flattenChannels,
   toChannel,
   toMember,
+  toRole,
   toServer,
   type ChannelDto,
   type ServerChannelsDto,
@@ -18,14 +19,16 @@ import {
 
 /** Hiện thực ServerRepository bằng REST API của backend Nebula. */
 export class HttpServerRepository implements ServerRepository {
-  /** Category của từng server (lấy từ lần listChannels gần nhất) để biết kênh mới nên nằm vào category nào. */
   private categories = new Map<string, ServerChannelsDto['categories']>();
 
   async listMine(): Promise<Server[]> {
     return (await http<ServerDto[]>('/servers')).map(toServer);
   }
 
-  /** Nhóm công khai (JoinPolicy = Open) hoặc cho xin vào; chưa có tham gia. */
+  listCategories(serverId: string) {
+    return (this.categories.get(serverId) ?? []).map((c) => ({ id: c.id, name: c.name }));
+  }
+
   async listPublic(): Promise<Server[]> {
     return (await http<ServerDto[]>('/servers/joinable')).map(toServer);
   }
@@ -36,14 +39,13 @@ export class HttpServerRepository implements ServerRepository {
       method: 'POST',
       body: { name: input.name, description: input.description, joinPolicy },
     });
-    // Tạo server chưa nhận biểu tượng → đặt luôn sau khi tạo.
     if (input.iconUrl) {
       server = await http<ServerDto>(`/servers/${server.id}`, {
         method: 'PUT',
         body: { name: server.name, description: server.description, avatarUrl: input.iconUrl, joinPolicy },
       }).then(
         () => ({ ...server, avatarUrl: input.iconUrl }),
-        () => server, // không đặt được biểu tượng thì vẫn giữ server vừa tạo
+        () => server,
       );
     }
     return toServer(server);
@@ -58,8 +60,6 @@ export class HttpServerRepository implements ServerRepository {
   }
 
   async listChannels(serverId: string): Promise<Channel[]> {
-    // Backend tạo kênh mặc định (#general, kênh thoại) bằng sự kiện bất đồng bộ ngay sau khi tạo nhóm, nên vài chục
-    // mili-giây đầu danh sách có thể còn rỗng. Thử lại ngắn để không hiển thị server "không có kênh nào".
     for (let attempt = 0; ; attempt++) {
       const dto = await http<ServerChannelsDto>(`/servers/${serverId}/channels`);
       const channels = flattenChannels(dto);
@@ -73,8 +73,7 @@ export class HttpServerRepository implements ServerRepository {
 
   async createChannel(serverId: string, input: CreateChannelInput): Promise<Channel> {
     const kind = input.type === 'voice' ? 'Voice' : 'Text';
-    // Đặt kênh vào category đang chứa các kênh cùng loại ("Kênh chat" / "Kênh thoại").
-    const categoryId = this.categories.get(serverId)?.find((c) => c.channels.some((ch) => ch.kind === kind))?.id ?? null;
+    const categoryId = input.categoryId ?? this.categories.get(serverId)?.find((c) => c.channels.some((ch) => ch.kind === kind))?.id ?? null;
     const dto = await http<ChannelDto>(`/servers/${serverId}/channels`, {
       method: 'POST',
       body: { name: input.name, kind, categoryId, topic: input.topic || null, isPrivate: input.isPrivate ?? false, memberIds: input.memberIds ?? [] },
@@ -115,6 +114,10 @@ export class HttpServerRepository implements ServerRepository {
     await http(`/servers/${serverId}/invites`, { method: 'POST', body: { userId } });
   }
 
+  listUnread() {
+    return http<Array<{ channelId: string; serverId: string; count: number; mentions: number }>>('/unread');
+  }
+
   async listInvitations(): Promise<Invitation[]> {
     const list = await http<InvitationDto[]>('/join-requests/invitations');
     return list.map((i) => ({
@@ -138,7 +141,6 @@ export class HttpServerRepository implements ServerRepository {
   }
 }
 
-/** InvitationDto bên .NET (lời mời vào nhóm kèm tên nhóm và người mời). */
 interface InvitationDto {
   id: string;
   serverId: string;
@@ -173,10 +175,6 @@ export class HttpServerSettingsRepository implements ServerSettingsRepository {
   }
 }
 
-/**
- * Đăng ký cách giải mã các sự kiện realtime của module Server
- * (tên sự kiện của SignalR hub → sự kiện trên EventBus).
- */
 export function registerServerWire(): void {
   wire.onServerEvent<{ channel: ChannelDto }>('ChannelCreated', 'channel.created', ({ channel }) => ({ channel: toChannel(channel) }));
   wire.onServerEvent<{ channelId: string; serverId: string }>('ChannelRemoved', 'channel.removed');
@@ -184,11 +182,17 @@ export function registerServerWire(): void {
     member: toMember({ ...member, serverId: member.serverId }),
   }));
   wire.onServerEvent<{ serverId: string; userId: string }>('MemberLeft', 'member.left');
-  // Được thêm vào nhóm bởi người khác (hoặc admin hệ thống) → tải lại danh sách server.
   wire.onServerEvent<{ serverId: string }>('AddedToServer', 'server.added', ({ serverId }) => ({ serverId: serverId }));
   wire.onServerEvent<{ serverId: string; reason: string }>('RemovedFromServer', 'server.removed', ({ serverId, reason }) => ({
     serverId: serverId,
     reason,
   }));
   wire.onServerEvent<{ serverId: string }>('ServerDeleted', 'server.removed', ({ serverId }) => ({ serverId: serverId, reason: 'Deleted' }));
+  wire.onServerEvent<{ serverId: string }>('ServerUpdated', 'server.updated');
+  wire.onServerEvent<{ serverId: string }>('ChannelsChanged', 'server.channelsChanged');
+  wire.onServerEvent<{ serverId: string; userId: string; role: string }>('MemberRoleChanged', 'member.roleChanged', (e) => ({
+    serverId: e.serverId,
+    userId: e.userId,
+    role: toRole(e.role),
+  }));
 }

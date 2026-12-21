@@ -52,6 +52,8 @@ export class HttpAdminRepository implements AdminRepository {
   }
 
   deleteServer = (id: string) => http<void>(`/servers/${id}`, { method: 'DELETE' });
+  getSettings = () => http<Array<{ key: string; value: string }>>('/admin/settings');
+  setSetting = (key: string, value: string) => http<void>(`/admin/settings/${key}`, { method: 'PUT', body: { value } });
 
   listAuditLogs = (query: { action?: string; skip: number; take: number }) =>
     http<AuditEntry[]>('/admin/audit-logs', { query }) as Promise<AuditEntry[]>;

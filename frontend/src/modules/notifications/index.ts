@@ -9,3 +9,4 @@ export { useNotificationStore, selectUnread } from './application/notificationSt
 export type { AppNotification, NotificationTarget } from './domain/models';
 export { targetOf } from './domain/rules';
 export { NotificationsView } from './presentation/NotificationsView';
+export { NotificationSettings } from './presentation/NotificationSettings';

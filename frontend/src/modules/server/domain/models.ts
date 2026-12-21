@@ -8,8 +8,17 @@ export interface Server {
   ownerId: ID;
   inviteCode: string;
   isPublic: boolean;
+  joinPolicy: JoinPolicy;
   createdAt: string;
   memberCount?: number;
+}
+
+/** invite = chỉ được mời; request = xin vào, chờ duyệt; open = ai cũng vào được. */
+export type JoinPolicy = 'invite' | 'request' | 'open';
+
+export interface Category {
+  id: ID;
+  name: string;
 }
 
 export type ChannelType = 'text' | 'voice';
@@ -22,11 +31,11 @@ export interface Channel {
   topic: string;
   position: number;
   createdAt: string;
-  /** Kênh riêng tư: chỉ chủ server và người được thêm mới thấy. */
   isPrivate?: boolean;
+  categoryId?: ID | null;
 }
 
-/** owner = chủ server · moderator = quản trị viên · member = thành viên (giống Discord). */
+/** owner = chủ server, moderator = quản trị viên, member = thành viên. */
 export type Role = 'owner' | 'moderator' | 'member';
 
 export interface Member {
@@ -34,6 +43,39 @@ export interface Member {
   user: UserProfile;
   role: Role;
   joinedAt: string;
+  status?: PresenceStatus;
+}
+
+export type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
+
+export interface UpdateServerInput {
+  name: string;
+  description: string;
+  iconUrl: string;
+  joinPolicy: JoinPolicy;
+}
+
+export interface BanEntry {
+  userId: ID;
+  displayName: string;
+  avatarUrl: string;
+  reason: string;
+  bannedAt: string;
+}
+
+/** Yêu cầu xin vào đang chờ duyệt. */
+export interface JoinRequest {
+  id: ID;
+  userId: ID;
+  displayName: string;
+  avatarUrl: string;
+  createdAt: string;
+}
+
+/** Yêu cầu xin vào do chính mình gửi. */
+export interface PendingRequest {
+  id: ID;
+  serverId: ID;
 }
 
 export interface CreateServerInput {
@@ -48,16 +90,15 @@ export interface CreateChannelInput {
   type: ChannelType;
   topic: string;
   isPrivate?: boolean;
-  /** Người được vào kênh riêng tư (chủ server luôn được vào). */
   memberIds?: string[];
+  categoryId?: string | null;
 }
 
-/** Mức thông báo của CẢ một server (chuột phải vào server → Cài đặt thông báo). */
+/** Mức thông báo của CẢ một server */
 export type NotifyLevel = 'all' | 'mentions' | 'nothing';
 
 export interface ServerSettings {
   level: NotifyLevel;
-  /** Tắt âm tới thời điểm này (ISO). null = không tắt âm. */
   mutedUntil: string | null;
 }
 

@@ -10,7 +10,6 @@ import type { Server } from '../domain/models';
 import { CreateServerModal } from './CreateServerModal';
 import { ServerMenuLayer } from './ServerMenuLayer';
 
-/** Tooltip vẽ qua portal (thanh rail có overflow nên không dùng absolute được). */
 function RailTooltip({ label, anchor }: { label: string; anchor: DOMRect | null }) {
   if (!anchor) return null;
   return createPortal(
@@ -39,7 +38,6 @@ function RailButton({
   onContextMenu?: (e: MouseEvent<HTMLButtonElement>) => void;
   children: ReactNode;
   badge?: number;
-  /** Server đang tắt âm: làm mờ icon. */
   dimmed?: boolean;
 }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
@@ -118,7 +116,6 @@ function ServerButton({ server, active, renderInviteExtra }: { server: Server; a
   );
 }
 
-/** Nút phụ ở cuối thanh rail do composition root cấp (VD: Bạn bè) — module Server không biết module khác. */
 export interface RailExtra {
   key: string;
   label: string;
@@ -128,13 +125,11 @@ export interface RailExtra {
   onClick: () => void;
 }
 
-/** Thanh server bên trái. */
 export function ServerRail({
   view,
   renderInviteExtra,
   extras = [],
 }: {
-  /** Màn hình đang mở; chỉ 'home' và 'server' làm sáng nút trên rail, các màn khác (bạn bè, cài đặt…) do `extras` / nút riêng xử lý. */
   view: 'home' | 'friends' | 'discover' | 'server' | 'settings' | 'dm' | 'notifications' | 'admin';
   renderInviteExtra?: (server: Server) => ReactNode;
   extras?: RailExtra[];

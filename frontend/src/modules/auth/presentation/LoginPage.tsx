@@ -64,6 +64,11 @@ export function LoginPage() {
           error={errors.password}
           onChange={(e) => setForm({ ...form, password: e.target.value })}
         />
+        <p className="-mt-1 text-right text-sm">
+          <Link to="/forgot-password" className="font-semibold text-brand-300 hover:underline">
+            Quên mật khẩu?
+          </Link>
+        </p>
         {serverError && (
           <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
             {serverError}

@@ -19,7 +19,7 @@ export function InviteModal({ server, open, onClose, extra }: Props) {
     try {
       await navigator.clipboard.writeText(server.inviteCode);
     } catch {
-      /* trình duyệt chặn clipboard — người dùng vẫn đọc được mã */
+      
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);

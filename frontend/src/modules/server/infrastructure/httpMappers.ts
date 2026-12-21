@@ -1,10 +1,6 @@
 import { fallbackAvatar, fallbackServerIcon } from '@/shared/assets';
-import type { Channel, Member, Role, Server } from '../domain/models';
+import type { Channel, JoinPolicy, Member, PresenceStatus, Role, Server } from '../domain/models';
 
-/**
- * Dạng JSON backend Nebula trả về (xem ServerSummaryDto / ServerDetailDto / ChannelDto / MemberProfileDto bên .NET)
- * và hàm đổi sang model của domain.
- */
 export interface ServerDto {
   id: string;
   name: string;
@@ -13,9 +9,7 @@ export interface ServerDto {
   joinPolicy: 'InviteOnly' | 'RequestToJoin' | 'Open';
   inviteCode: string | null;
   createdAt: string;
-  /** ServerSummaryDto: id chủ server. */
   ownerId?: string;
-  /** ServerDetailDto: id người tạo nhóm. */
   createdBy?: string;
   memberCount?: number;
   members?: unknown[];
@@ -54,10 +48,15 @@ export interface MemberProfileDto {
   avatarUrl: string | null;
   role: 'Owner' | 'Moderator' | 'Member';
   joinedAt: string;
+  status?: string;
 }
 
-/** Owner → "owner" (tạo / quản lý kênh), Moderator → "moderator" (kiểm duyệt tin), còn lại → "member". */
 export const toRole = (role: string | null | undefined): Role => (role === 'Owner' ? 'owner' : role === 'Moderator' ? 'moderator' : 'member');
+export const toRoleDto = (role: Role) => (role === 'owner' ? 'Owner' : role === 'moderator' ? 'Moderator' : 'Member');
+export const toStatus = (status: string | null | undefined): PresenceStatus =>
+  status === 'Online' ? 'online' : status === 'Idle' ? 'idle' : status === 'DoNotDisturb' ? 'dnd' : 'offline';
+export const toJoinPolicyDto = (p: JoinPolicy) => (p === 'open' ? 'Open' : p === 'request' ? 'RequestToJoin' : 'InviteOnly');
+const fromJoinPolicyDto = (p: ServerDto['joinPolicy']): JoinPolicy => (p === 'Open' ? 'open' : p === 'RequestToJoin' ? 'request' : 'invite');
 
 export function toServer(g: ServerDto): Server {
   return {
@@ -68,6 +67,7 @@ export function toServer(g: ServerDto): Server {
     ownerId: g.ownerId ?? g.createdBy ?? '',
     inviteCode: g.inviteCode ?? '',
     isPublic: g.joinPolicy === 'Open',
+    joinPolicy: fromJoinPolicyDto(g.joinPolicy),
     createdAt: g.createdAt,
     memberCount: g.memberCount ?? g.members?.length,
   };
@@ -83,10 +83,10 @@ export function toChannel(c: ChannelDto): Channel {
     position: c.position,
     createdAt: c.createdAt,
     isPrivate: c.isPrivate ?? false,
+    categoryId: c.categoryId,
   };
 }
 
-/** Làm phẳng category → danh sách kênh theo thứ tự hiển thị (category trước, kênh lẻ sau). */
 export function flattenChannels(dto: ServerChannelsDto): Channel[] {
   const ordered = [...dto.categories.flatMap((c) => c.channels), ...dto.uncategorized];
   return ordered.map((c, index) => ({ ...toChannel(c), position: index }));
@@ -97,6 +97,7 @@ export function toMember(m: MemberProfileDto): Member {
     serverId: m.serverId,
     role: toRole(m.role),
     joinedAt: m.joinedAt,
+    status: toStatus(m.status),
     user: {
       id: m.userId,
       displayName: m.displayName,
